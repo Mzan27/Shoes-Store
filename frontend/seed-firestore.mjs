@@ -50,7 +50,7 @@ const db = getFirestore(app);
 async function seedAll() {
   console.log(`Seeding Cloud Firestore project: ${firebaseConfig.projectId}`);
 
-  // 1. Seed Products (11 shoes)
+  // 1. Seed Products (12 shoes)
   for (const product of MOCK_PRODUCTS) {
     await setDoc(doc(db, 'products', product.id), product, { merge: true });
   }

@@ -258,6 +258,32 @@ export const MOCK_PRODUCTS = [
     createdAt: '2026-12-08T08:00:00.000Z'
   },
   {
+    id: 'prod-9',
+    name: "Nike Air Force 1 '07 Classic",
+    khmerName: "ស្បែកជើងកីឡា Nike Air Force 1 '07",
+    brand: 'Nike',
+    category: 'sneakers',
+    price: 115,
+    originalPrice: 135,
+    discountPercent: 15,
+    rating: 4.9,
+    reviewCount: 34,
+    stock: 24,
+    isFeatured: true,
+    isNewArrival: true,
+    badge: 'New',
+    sizes: [38, 39, 40, 41, 42, 43, 44],
+    colors: ['Triple White', 'Panda Black/White', 'University Red'],
+    material: 'Full-Grain Leather Upper with Nike Air Cushioning',
+    gender: 'Unisex',
+    description: "Nike Air Force 1 '07 ម៉ូដក្លាស៊ីកដ៏ពេញនិយម ផលិតពីស្បែកគុណភាពខ្ពស់ ទន់ស្រួលជើង ស័ក្តិសមសម្រាប់គ្រប់ស្ទីលសម្លៀកបំពាក់ប្រចាំថ្ងៃ។",
+    images: [
+      'https://images.unsplash.com/photo-1552346154-21d32810aba3?auto=format&fit=crop&w=1000&q=85',
+      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1000&q=85'
+    ],
+    createdAt: '2026-12-14T04:25:00.000Z'
+  },
+  {
     id: 'prod-10',
     name: 'Nike Zoom Pegasus Pro Runner',
     khmerName: 'ស្បែកជើងរត់ម៉ារ៉ាតុង Nike Zoom Pegasus',
