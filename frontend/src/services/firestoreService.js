@@ -14,27 +14,76 @@ import {
   serverTimestamp 
 } from 'firebase/firestore';
 import { db } from './firebase';
+import {
+  DEFAULT_CATEGORIES,
+  DEFAULT_BRANDS,
+  MOCK_PRODUCTS,
+  MOCK_REVIEWS,
+  MOCK_COUPONS
+} from '../data/mockData';
+import {
+  sendOrderTelegramAlert,
+  sendOrderStatusTelegramAlert,
+  sendTestTelegramAlert,
+  getTelegramLogs
+} from './telegramService';
 
-// Static fallbacks for categories & brands
-const DEFAULT_CATEGORIES = [
-  { id: 'sneakers', name: 'Sneakers', khmerName: 'ស្បែកជើងកីឡា', icon: 'footprints', description: 'កីឡា ដើរកម្សាន្ត និងម៉ូដទាន់សម័យ' },
-  { id: 'formal', name: 'Formal', khmerName: 'ស្បែកជើងធ្វើការ', icon: 'briefcase', description: 'ស្បែកជើងការិយាល័យ ភាពថ្លៃថ្នូរ និងភាពទាក់ទាញ' },
-  { id: 'casual', name: 'Casual', khmerName: 'ស្បែកជើងស៊ក', icon: 'compass', description: 'ប្រើប្រាស់ប្រចាំថ្ងៃ ងាយស្រួលពាក់ និងស្រួលជើង' },
-  { id: 'sandals', name: 'Sandals', khmerName: 'ស្បែកជើងផ្ទាត់', icon: 'sun', description: 'ផាសុកភាព ម៉ូដទាន់សម័យ និងធន់នឹងទឹក' },
-  { id: 'sale', name: 'Sale & Promotion', khmerName: 'ទំនិញប្រូម៉ូសិន', icon: 'flame', description: 'ការបញ្ចុះតម្លៃពិសេស' }
-];
+function applyProductFilters(sourceItems, params = {}) {
+  let items = [...sourceItems];
 
-const DEFAULT_BRANDS = [
-  { id: 'nike', name: 'Nike', logo: 'Nike' },
-  { id: 'adidas', name: 'Adidas', logo: 'Adidas' },
-  { id: 'puma', name: 'Puma', logo: 'Puma' },
-  { id: 'new-balance', name: 'New Balance', logo: 'NB' },
-  { id: 'stepup', name: 'StepUp Signature', logo: 'StepUp' },
-  { id: 'converse', name: 'Converse', logo: 'Converse' }
-];
+  // Filtering by category
+  if (params.category && params.category !== 'all') {
+    if (params.category === 'sale') {
+      items = items.filter(p => (p.discountPercent || p.discount_percent || 0) > 0);
+    } else {
+      items = items.filter(p => p.category?.toLowerCase() === params.category?.toLowerCase());
+    }
+  }
+
+  // Filtering by brand
+  if (params.brand && params.brand !== 'all') {
+    items = items.filter(p => p.brand?.toLowerCase() === params.brand?.toLowerCase());
+  }
+
+  // Filtering by EU size
+  if (params.size) {
+    const targetSize = Number(params.size);
+    items = items.filter(p => Array.isArray(p.sizes) && p.sizes.map(Number).includes(targetSize));
+  }
+
+  // Search query
+  if (params.search && params.search.trim()) {
+    const q = params.search.toLowerCase().trim();
+    items = items.filter(p =>
+      (p.name && p.name.toLowerCase().includes(q)) ||
+      (p.khmerName && p.khmerName.toLowerCase().includes(q)) ||
+      (p.brand && p.brand.toLowerCase().includes(q)) ||
+      (p.description && p.description.toLowerCase().includes(q))
+    );
+  }
+
+  // Min / Max Price
+  if (params.minPrice) {
+    items = items.filter(p => Number(p.price) >= parseFloat(params.minPrice));
+  }
+  if (params.maxPrice) {
+    items = items.filter(p => Number(p.price) <= parseFloat(params.maxPrice));
+  }
+
+  // Sorting
+  if (params.sort) {
+    if (params.sort === 'price-asc') items.sort((a, b) => Number(a.price) - Number(b.price));
+    else if (params.sort === 'price-desc') items.sort((a, b) => Number(b.price) - Number(a.price));
+    else if (params.sort === 'rating') items.sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+    else if (params.sort === 'popular') items.sort((a, b) => (Number(b.reviewCount) || 0) - (Number(a.reviewCount) || 0));
+  }
+
+  return items;
+}
 
 /**
  * Fetch products from Firestore with optional filtering, search, and sorting
+ * Falls back to MOCK_PRODUCTS if Firestore is empty or unreachable
  */
 export async function fetchProducts(params = {}) {
   try {
@@ -49,65 +98,69 @@ export async function fetchProducts(params = {}) {
       }
     });
 
-    // Filtering by category
-    if (params.category && params.category !== 'all') {
-      if (params.category === 'sale') {
-        items = items.filter(p => (p.discountPercent || p.discount_percent || 0) > 0);
-      } else {
-        items = items.filter(p => p.category?.toLowerCase() === params.category?.toLowerCase());
-      }
+    if (items.length === 0) {
+      items = [...MOCK_PRODUCTS];
     }
 
-    // Filtering by brand
-    if (params.brand && params.brand !== 'all') {
-      items = items.filter(p => p.brand?.toLowerCase() === params.brand?.toLowerCase());
-    }
-
-    // Search query
-    if (params.search && params.search.trim()) {
-      const q = params.search.toLowerCase().trim();
-      items = items.filter(p => 
-        (p.name && p.name.toLowerCase().includes(q)) ||
-        (p.khmerName && p.khmerName.toLowerCase().includes(q)) ||
-        (p.brand && p.brand.toLowerCase().includes(q)) ||
-        (p.description && p.description.toLowerCase().includes(q))
-      );
-    }
-
-    // Min / Max Price
-    if (params.minPrice) {
-      items = items.filter(p => p.price >= parseFloat(params.minPrice));
-    }
-    if (params.maxPrice) {
-      items = items.filter(p => p.price <= parseFloat(params.maxPrice));
-    }
-
-    // Sorting
-    if (params.sort) {
-      if (params.sort === 'price-asc') items.sort((a, b) => a.price - b.price);
-      else if (params.sort === 'price-desc') items.sort((a, b) => b.price - a.price);
-      else if (params.sort === 'rating') items.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-      else if (params.sort === 'popular') items.sort((a, b) => (b.reviewCount || 0) - (a.reviewCount || 0));
-    }
-
-    return { success: true, count: items.length, data: items };
+    const filtered = applyProductFilters(items, params);
+    return { success: true, count: filtered.length, data: filtered };
   } catch (error) {
-    console.error('Firestore fetchProducts error:', error);
-    return { success: false, message: error.message, data: [] };
+    console.error('Firestore fetchProducts error, using mock fallback:', error);
+    const filtered = applyProductFilters(MOCK_PRODUCTS, params);
+    return { success: true, count: filtered.length, data: filtered, fallback: true };
   }
 }
 
 /**
- * Fetch a single product by ID
+ * Fetch a single product by ID (with reviews & related products)
  */
 export async function fetchProductById(id) {
   try {
-    const docRef = doc(db, 'products', id);
-    const docSnap = await getDoc(docRef);
-    if (!docSnap.exists()) {
+    let productData = null;
+    try {
+      const docRef = doc(db, 'products', id);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists() && !docSnap.data().isDeleted) {
+        productData = { ...docSnap.data(), id: docSnap.id };
+      }
+    } catch (err) {
+      console.warn('Firestore getDoc product error, checking mock fallback:', err);
+    }
+
+    if (!productData) {
+      productData = MOCK_PRODUCTS.find(p => p.id === id) || null;
+    }
+
+    if (!productData) {
       return { success: false, message: 'Product not found' };
     }
-    return { success: true, data: { id: docSnap.id, ...docSnap.data() } };
+
+    const [reviewsRes, allProductsRes] = await Promise.all([
+      fetchReviews(),
+      fetchProducts()
+    ]);
+
+    const productReviews = (reviewsRes.data || []).filter(
+      r => (r.productId || r.product_id) === productData.id
+    );
+
+    const catalog = allProductsRes.data || [];
+    const sameCategory = catalog.filter(
+      p => p.id !== productData.id && p.category === productData.category
+    );
+    const others = catalog.filter(
+      p => p.id !== productData.id && p.category !== productData.category
+    );
+    const related = [...sameCategory, ...others].slice(0, 4);
+
+    return {
+      success: true,
+      data: {
+        ...productData,
+        reviews: productReviews,
+        related
+      }
+    };
   } catch (error) {
     console.error('Firestore fetchProductById error:', error);
     return { success: false, message: error.message };
@@ -246,10 +299,34 @@ export async function createOrder(orderData) {
     };
 
     const docRef = await addDoc(collection(db, 'orders'), newOrder);
-    return { 
-      success: true, 
-      message: 'Order created successfully', 
-      data: { id: docRef.id, ...newOrder } 
+    const createdOrder = { id: docRef.id, ...newOrder };
+
+    // Step 3 & 4: Format order summary & dispatch real-time Telegram Bot API alert
+    const telegramResult = await sendOrderTelegramAlert(createdOrder);
+
+    // Record Telegram delivery status on the order document (non-blocking)
+    try {
+      await updateDoc(docRef, {
+        telegramNotified: Boolean(telegramResult.delivered),
+        telegramStatus: telegramResult.message || ''
+      });
+    } catch (tgUpdateErr) {
+      console.warn('Could not update order telegramNotified flag:', tgUpdateErr);
+    }
+
+    return {
+      success: true,
+      message: 'Order created successfully',
+      data: {
+        ...createdOrder,
+        telegramNotified: Boolean(telegramResult.delivered),
+        telegramNotification: {
+          delivered: Boolean(telegramResult.delivered),
+          configured: Boolean(telegramResult.configured),
+          message: telegramResult.message,
+          telegramMessageId: telegramResult.telegramMessageId || null
+        }
+      }
     };
   } catch (error) {
     console.error('Firestore createOrder error:', error);
@@ -435,7 +512,19 @@ export async function updateOrderStatus(orderId, status, note, paymentStatus) {
     if (paymentStatus) updatePayload.paymentStatus = paymentStatus;
 
     await updateDoc(docRef, updatePayload);
-    return { success: true, message: 'Order status updated successfully' };
+
+    // Notify shop owner on Telegram when order status changes
+    const telegramResult = await sendOrderStatusTelegramAlert(
+      { id: docRef.id, ...currentOrder },
+      status,
+      note || ''
+    );
+
+    return {
+      success: true,
+      message: 'Order status updated successfully',
+      telegramNotified: Boolean(telegramResult.delivered)
+    };
   } catch (error) {
     console.error('Firestore updateOrderStatus error:', error);
     return { success: false, message: error.message };
@@ -500,14 +589,26 @@ export async function deleteOrder(orderId) {
 export async function validateCoupon(code, subtotal) {
   try {
     const codeUpper = code.trim().toUpperCase();
-    const docRef = doc(db, 'coupons', codeUpper);
-    const docSnap = await getDoc(docRef);
+    let coupon = null;
 
-    if (!docSnap.exists() || !docSnap.data().active) {
+    try {
+      const docRef = doc(db, 'coupons', codeUpper);
+      const docSnap = await getDoc(docRef);
+      if (docSnap.exists() && docSnap.data().active) {
+        coupon = docSnap.data();
+      }
+    } catch (err) {
+      console.warn('Firestore validateCoupon warning, checking mock coupons:', err);
+    }
+
+    if (!coupon) {
+      coupon = MOCK_COUPONS.find(c => c.code === codeUpper && c.active) || null;
+    }
+
+    if (!coupon) {
       return { success: false, message: 'កូដបញ្ចុះតម្លៃមិនត្រឹមត្រូវ ឬផុតកំណត់ (Invalid or expired coupon)' };
     }
 
-    const coupon = docSnap.data();
     if (subtotal < (coupon.minSpend || 0)) {
       return { 
         success: false, 
@@ -529,9 +630,12 @@ export async function fetchCoupons() {
     const snapshot = await getDocs(collection(db, 'coupons'));
     const coupons = [];
     snapshot.forEach(docSnap => coupons.push({ id: docSnap.id, ...docSnap.data() }));
+    if (coupons.length === 0) {
+      return { success: true, data: MOCK_COUPONS.map(c => ({ id: c.code, ...c })) };
+    }
     return { success: true, data: coupons };
   } catch (error) {
-    return { success: false, data: [] };
+    return { success: true, data: MOCK_COUPONS.map(c => ({ id: c.code, ...c })) };
   }
 }
 
@@ -553,11 +657,20 @@ export async function createCoupon(couponData) {
  */
 export async function submitReview(reviewData) {
   try {
-    const docRef = await addDoc(collection(db, 'reviews'), {
+    const now = new Date();
+    const newReview = {
       ...reviewData,
-      createdAt: new Date().toISOString()
-    });
-    return { success: true, id: docRef.id, message: 'Review submitted successfully' };
+      status: 'Approved',
+      date: now.toISOString().slice(0, 10),
+      createdAt: now.toISOString()
+    };
+    const docRef = await addDoc(collection(db, 'reviews'), newReview);
+    return {
+      success: true,
+      id: docRef.id,
+      data: { id: docRef.id, ...newReview },
+      message: 'Review submitted successfully'
+    };
   } catch (error) {
     return { success: false, message: error.message };
   }
@@ -576,9 +689,13 @@ export async function fetchReviews() {
         reviews.push({ ...data, id: docSnap.id });
       }
     });
+    if (reviews.length === 0) {
+      return { success: true, data: MOCK_REVIEWS };
+    }
+    reviews.sort((a, b) => new Date(b.createdAt || b.date || 0) - new Date(a.createdAt || a.date || 0));
     return { success: true, data: reviews };
   } catch (error) {
-    return { success: true, data: [] };
+    return { success: true, data: MOCK_REVIEWS };
   }
 }
 
@@ -626,7 +743,9 @@ export async function fetchStoreSettings() {
         khqrImage: '/aba-khqr.jpg',
         abaAccount: '012 402 485 (USD) / 012 402 486 (KHR) - NET NAI',
         acledaAccount: '1234-5678-9012 (STEPUP SHOES CO.)',
-        wingAccount: '012 345 678 (STEPUP SHOES)'
+        wingAccount: '012 345 678 (STEPUP SHOES)',
+        telegramBotToken: '',
+        telegramChatId: ''
       }
     };
   } catch (error) {
@@ -641,7 +760,9 @@ export async function fetchStoreSettings() {
         khqrImage: '/aba-khqr.jpg',
         abaAccount: '012 402 485 (USD) / 012 402 486 (KHR) - NET NAI',
         acledaAccount: '1234-5678-9012 (STEPUP SHOES CO.)',
-        wingAccount: '012 345 678 (STEPUP SHOES)'
+        wingAccount: '012 345 678 (STEPUP SHOES)',
+        telegramBotToken: '',
+        telegramChatId: ''
       }
     };
   }
@@ -766,11 +887,11 @@ export async function fetchAdminDashboard() {
 }
 
 export async function fetchTelegramLogs() {
-  return { success: true, data: [] };
+  return getTelegramLogs();
 }
 
-export async function sendTestTelegram() {
-  return { success: true, message: 'Firebase notification sent successfully' };
+export async function sendTestTelegram(overrideSettings = null) {
+  return sendTestTelegramAlert(overrideSettings);
 }
 
 export async function fetchDatabaseStatus() {

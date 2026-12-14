@@ -122,23 +122,33 @@ export default function OrderConfirmationView() {
             <span style={{ color: 'var(--accent-primary)' }}>#{orderCode}</span>
           </div>
 
-          {/* Telegram Notification Dispatched Badge */}
-          <div style={{
-            marginTop: '20px',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '8px 16px',
-            background: 'rgba(0, 210, 255, 0.12)',
-            border: '1px solid rgba(0, 210, 255, 0.35)',
-            borderRadius: 'var(--radius-full)',
-            color: '#00d2ff',
-            fontSize: '0.82rem',
-            fontWeight: 600
-          }}>
-            <Send size={15} />
-            <span>ដំណឹងត្រូវបានបញ្ជូនទៅ Telegram របស់ម្ចាស់ហាងរួចរាល់</span>
-          </div>
+          {/* Telegram Notification Status Badge */}
+          {(() => {
+            const tgInfo = order.telegramNotification;
+            const delivered = tgInfo ? tgInfo.delivered : Boolean(order.telegramNotified ?? true);
+            return (
+              <div style={{
+                marginTop: '20px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                padding: '8px 16px',
+                background: delivered ? 'rgba(0, 210, 255, 0.12)' : 'rgba(245, 158, 11, 0.12)',
+                border: `1px solid ${delivered ? 'rgba(0, 210, 255, 0.35)' : 'rgba(245, 158, 11, 0.35)'}`,
+                borderRadius: 'var(--radius-full)',
+                color: delivered ? '#00d2ff' : '#fbbf24',
+                fontSize: '0.82rem',
+                fontWeight: 600
+              }}>
+                <Send size={15} />
+                <span>
+                  {delivered
+                    ? 'ដំណឹងត្រូវបានបញ្ជូនទៅ Telegram របស់ម្ចាស់ហាងរួចរាល់'
+                    : (tgInfo?.message || 'បានរក្សាទុកការបញ្ជាទិញ (សូមកំណត់ Telegram Bot Token & Chat ID ក្នុង Admin Settings)')}
+                </span>
+              </div>
+            );
+          })()}
         </div>
 
         {/* Printable Order Receipt */}

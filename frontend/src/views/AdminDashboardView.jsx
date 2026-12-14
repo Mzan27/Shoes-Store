@@ -312,16 +312,27 @@ export default function AdminDashboardView() {
     }
   };
 
-  // Handle Test Telegram
-  const handleTestTelegram = async () => {
+  // Handle Test Telegram (real Telegram Bot API test)
+  const handleTestTelegram = async (overrideSettings = null) => {
     try {
-      const res = await api.sendTestTelegram();
-      if (res.success) {
-        showToast('សារសាកល្បង Telegram ត្រូវបានបញ្ជូនជោគជ័យ!');
-        loadAllAdminData();
+      const validOverride =
+        overrideSettings &&
+        typeof overrideSettings === 'object' &&
+        !('nativeEvent' in overrideSettings)
+          ? overrideSettings
+          : null;
+      const res = await api.sendTestTelegram(validOverride);
+      if (res.success && res.delivered) {
+        showToast(t('សារសាកល្បង Telegram ត្រូវបានបញ្ជូនជោគជ័យ!', 'Test Telegram alert delivered successfully!'));
+      } else {
+        showToast(
+          res.message || t('សូមកំណត់ Telegram Bot Token និង Chat ID ក្នុងការកំណត់ជាមុនសិន', 'Please configure Telegram Bot Token & Chat ID in Settings first'),
+          'error'
+        );
       }
+      loadAllAdminData();
     } catch (err) {
-      showToast('Telegram test error', 'error');
+      showToast(err?.message || 'Telegram test error', 'error');
     }
   };
 
@@ -377,7 +388,7 @@ export default function AdminDashboardView() {
           </div>
 
           <div style={{ display: 'flex', gap: '10px' }}>
-            <button onClick={handleTestTelegram} className="btn btn-secondary btn-sm" title={t('សាកល្បងផ្ញើសារ Telegram', 'Test Telegram Alert')}>
+            <button onClick={() => handleTestTelegram()} className="btn btn-secondary btn-sm" title={t('សាកល្បងផ្ញើសារ Telegram', 'Test Telegram Alert')}>
               <Send size={14} color="#00d2ff" /> {t('សាកល្បង Telegram', 'Test Telegram Alert')}
             </button>
             <button onClick={loadAllAdminData} className="btn btn-secondary btn-sm">
@@ -832,34 +843,58 @@ export default function AdminDashboardView() {
                   {t('រាល់ពេលមានការបញ្ជាទិញថ្មី ឬប្តូរស្ថានភាព ប្រព័ន្ធនឹងផ្ញើដំណឹងទៅកាន់ Telegram', 'Every new order or status update automatically dispatches a Telegram alert')}
                 </p>
               </div>
-              <button onClick={handleTestTelegram} className="btn btn-primary btn-sm">
+              <button onClick={() => handleTestTelegram()} className="btn btn-primary btn-sm">
                 <Send size={14} /> {t('ផ្ញើសារសាកល្បង', 'Send Test Alert')}
               </button>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              {telegramLogs.map(log => (
+              {telegramLogs.length === 0 ? (
+                <div style={{
+                  padding: '32px',
+                  textAlign: 'center',
+                  borderRadius: '8px',
+                  background: 'rgba(255, 255, 255, 0.02)',
+                  border: '1px dashed var(--border-light)',
+                  color: 'var(--text-muted)',
+                  fontSize: '0.9rem'
+                }}>
+                  {t(
+                    'មិនទាន់មានកំណត់ត្រាផ្ញើសារ Telegram នៅឡើយទេ។ សូមកំណត់ Bot Token & Chat ID ក្នុងផ្ទាំង «ការកំណត់» រួចចុច «ផ្ញើសារសាកល្បង»។',
+                    'No Telegram logs yet. Configure Bot Token & Chat ID in Settings and click "Send Test Alert".'
+                  )}
+                </div>
+              ) : telegramLogs.map(log => {
+                const isDelivered = log.delivered !== false && !String(log.status || '').toLowerCase().includes('fail') && !String(log.status || '').toLowerCase().includes('not configured');
+                const accentColor = isDelivered ? '#00d2ff' : '#f59e0b';
+                return (
                 <div key={log.id} style={{
                   padding: '16px',
                   borderRadius: '8px',
-                  background: 'rgba(0, 210, 255, 0.05)',
-                  border: '1px solid rgba(0, 210, 255, 0.2)',
+                  background: isDelivered ? 'rgba(0, 210, 255, 0.05)' : 'rgba(245, 158, 11, 0.06)',
+                  border: `1px solid ${isDelivered ? 'rgba(0, 210, 255, 0.25)' : 'rgba(245, 158, 11, 0.35)'}`,
                   fontSize: '0.88rem'
                 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
-                    <span style={{ fontWeight: 700, color: '#00d2ff' }}>{log.status}</span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{new Date(log.timestamp).toLocaleString()}</span>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
+                    <span style={{ fontWeight: 700, color: accentColor }}>
+                      {isDelivered ? '✅ ' : '⚠️ '}{log.status}
+                    </span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      {log.orderId ? `#${log.orderId} • ` : ''}{log.timestamp ? new Date(log.timestamp).toLocaleString() : ''}
+                    </span>
                   </div>
                   <pre style={{
                     fontFamily: 'inherit',
                     whiteSpace: 'pre-wrap',
                     color: 'var(--text-secondary)',
-                    lineHeight: 1.6
+                    lineHeight: 1.6,
+                    margin: 0
                   }}>
                     {log.message}
                   </pre>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -900,13 +935,39 @@ export default function AdminDashboardView() {
             </div>
 
             <div className="form-group">
-              <label className="form-label">Telegram Bot Token (សម្រាប់បាញ់សារ Notification)</label>
+              <label className="form-label">Telegram Bot Token (ពី @BotFather សម្រាប់បាញ់សារ Notification)</label>
               <input 
-                type="text" 
+                type="password" 
+                placeholder="ឧ. 7123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                 value={storeSettings.telegramBotToken || ''} 
                 onChange={(e) => setStoreSettings({ ...storeSettings, telegramBotToken: e.target.value })}
                 className="form-input" 
               />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label">Telegram Chat ID (គណនីផ្ទាល់ខ្លួន ឬ Group ID របស់ម្ចាស់ហាង)</label>
+              <input 
+                type="text" 
+                placeholder="ឧ. 123456789 ឬ -1001234567890"
+                value={storeSettings.telegramChatId || ''} 
+                onChange={(e) => setStoreSettings({ ...storeSettings, telegramChatId: e.target.value })}
+                className="form-input" 
+              />
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
+                💡 វិធីយក: បង្កើត Bot ជាមួយ <b>@BotFather</b> ដើម្បីយក Bot Token និងផ្ញើសារទៅ <b>@userinfobot</b> ដើម្បីយក Chat ID (រួចចុច <b>/start</b> លើ Bot របស់អ្នកជាមុនសិន)។
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  await api.updateStoreSettings(storeSettings);
+                  await handleTestTelegram(storeSettings);
+                }}
+                className="btn btn-secondary btn-sm"
+                style={{ marginTop: '10px' }}
+              >
+                <Send size={14} color="#00d2ff" /> {t('រក្សាទុក និងផ្ញើសារសាកល្បង Telegram', 'Save & Test Telegram Bot')}
+              </button>
             </div>
 
             <div className="form-group">

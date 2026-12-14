@@ -202,7 +202,12 @@ export default function CheckoutView() {
       if (res.success) {
         setLastPlacedOrder(res.data);
         clearCart();
-        showToast(t('ការបញ្ជាទិញទទួលបានជោគជ័យ! សារ Telegram ត្រូវបានបញ្ជូន។', 'Order placed successfully! Telegram alert dispatched.'));
+        const tgDelivered = res.data?.telegramNotification?.delivered;
+        showToast(
+          tgDelivered
+            ? t('ការបញ្ជាទិញទទួលបានជោគជ័យ! សារ Telegram ត្រូវបានបញ្ជូន។', 'Order placed successfully! Telegram alert delivered.')
+            : t('ការបញ្ជាទិញទទួលបានជោគជ័យ! បានរក្សាទុកក្នុងប្រព័ន្ធ។', 'Order placed and saved successfully!')
+        );
         navigateTo('order-success');
       } else {
         showToast(res.message || 'ការបញ្ជាទិញបរាជ័យ', 'error');

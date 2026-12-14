@@ -8,18 +8,25 @@ use App\Models\Product;
 use App\Models\Setting;
 use App\Models\TelegramLog;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
 
 class OrderController extends Controller
 {
     private function dispatchTelegramNotification(Order $order, $eventType = 'NEW_ORDER')
     {
         $contactEmail = Setting::where('setting_key', 'contactEmail')->value('setting_value') ?? 'chhoyyeanseou5@gmail.com';
-        
+        $botToken = trim((string) (Setting::where('setting_key', 'telegramBotToken')->value('setting_value') ?: env('TELEGRAM_BOT_TOKEN', '')));
+        $chatId = trim((string) (Setting::where('setting_key', 'telegramChatId')->value('setting_value') ?: env('TELEGRAM_CHAT_ID', '')));
+
         $itemsText = '';
         if (is_array($order->items)) {
-            $itemsText = implode(', ', array_map(function ($i) {
-                return ($i['name'] ?? 'Item') . ' (Size ' . ($i['size'] ?? '40') . ') x' . ($i['quantity'] ?? 1);
-            }, $order->items));
+            $itemsText = implode("\n", array_map(function ($i, $idx) {
+                $name = $i['name'] ?? 'Item';
+                $size = $i['size'] ?? '40';
+                $qty = $i['quantity'] ?? 1;
+                $price = isset($i['price']) ? ' — $' . number_format((float)$i['price'] * (int)$qty, 2) : '';
+                return ($idx + 1) . ". {$name} (EU {$size}) x{$qty}{$price}";
+            }, $order->items, array_keys($order->items)));
         }
 
         $messageText = '';
@@ -29,7 +36,7 @@ class OrderController extends Controller
                 "📦 លេខកូដ: #{$order->id}\n" .
                 "👤 អតិថិជន: {$order->customer_name} ({$order->customer_phone})\n" .
                 "📍 ទីតាំង: {$locationStr}\n" .
-                "👟 ទំនិញ: {$itemsText}\n" .
+                "👟 ទំនិញ:\n{$itemsText}\n" .
                 "💰 សរុប: $" . number_format($order->total_amount, 2) . " [{$order->payment_method}]\n" .
                 "⏰ កាលបរិច្ឆេទ: " . date('Y-m-d H:i:s');
         } elseif ($eventType === 'STATUS_UPDATE') {
@@ -39,13 +46,32 @@ class OrderController extends Controller
                 "👤 អតិថិជន: {$order->customer_name} ({$order->customer_phone})";
         }
 
+        $status = 'Not Configured (Missing Bot Token / Chat ID)';
+        if ($botToken !== '' && $chatId !== '') {
+            try {
+                $response = Http::timeout(10)->post("https://api.telegram.org/bot{$botToken}/sendMessage", [
+                    'chat_id' => $chatId,
+                    'text' => $messageText,
+                    'disable_web_page_preview' => true,
+                ]);
+                if ($response->successful() && ($response->json('ok') === true)) {
+                    $status = 'Delivered (Telegram Bot API)';
+                } else {
+                    $desc = $response->json('description') ?? ('HTTP ' . $response->status());
+                    $status = "Failed ({$desc})";
+                }
+            } catch (\Throwable $e) {
+                $status = 'Failed (' . $e->getMessage() . ')';
+            }
+        }
+
         $logId = 'tg-' . round(microtime(true) * 1000);
         return TelegramLog::create([
             'id' => $logId,
             'order_id' => $order->id,
-            'recipient' => $contactEmail,
+            'recipient' => $chatId !== '' ? $chatId : $contactEmail,
             'message' => $messageText,
-            'status' => 'Delivered (Simulated Live Dispatch)',
+            'status' => $status,
             'timestamp' => now()
         ]);
     }
