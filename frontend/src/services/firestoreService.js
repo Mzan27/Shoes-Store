@@ -25,7 +25,9 @@ import {
   sendOrderTelegramAlert,
   sendOrderStatusTelegramAlert,
   sendTestTelegramAlert,
-  getTelegramLogs
+  getTelegramLogs,
+  deleteTelegramLog as removeTelegramLog,
+  clearTelegramLogs as purgeTelegramLogs
 } from './telegramService';
 
 function applyProductFilters(sourceItems, params = {}) {
@@ -584,6 +586,38 @@ export async function deleteOrder(orderId) {
 }
 
 /**
+ * Clear all orders history from Firestore
+ */
+export async function clearAllOrders() {
+  try {
+    const snap = await getDocs(collection(db, 'orders'));
+    const targets = snap.docs.filter(d => !d.data()?.isDeleted);
+    await Promise.all(
+      targets.map(async (d) => {
+        try {
+          await deleteDoc(d.ref);
+        } catch {
+          await updateDoc(d.ref, {
+            isDeleted: true,
+            deletedAt: new Date().toISOString(),
+            status: 'cancelled',
+            orderStatus: 'cancelled'
+          });
+        }
+      })
+    );
+    return {
+      success: true,
+      deletedCount: targets.length,
+      message: 'Orders history cleared successfully'
+    };
+  } catch (error) {
+    console.error('Firestore clearAllOrders error:', error);
+    return { success: false, message: error.message || 'បរាជ័យក្នុងការសម្អាតប្រវត្តិការបញ្ជាទិញ' };
+  }
+}
+
+/**
  * Validate Coupon code against Firestore coupons
  */
 export async function validateCoupon(code, subtotal) {
@@ -888,6 +922,14 @@ export async function fetchAdminDashboard() {
 
 export async function fetchTelegramLogs() {
   return getTelegramLogs();
+}
+
+export async function deleteTelegramLog(id) {
+  return removeTelegramLog(id);
+}
+
+export async function clearTelegramLogs() {
+  return purgeTelegramLogs();
 }
 
 export async function sendTestTelegram(overrideSettings = null) {

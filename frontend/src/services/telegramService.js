@@ -1,4 +1,4 @@
-import { collection, addDoc, doc, getDoc, getDocs } from 'firebase/firestore';
+import { collection, addDoc, doc, getDoc, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from './firebase';
 
 function escapeHtml(value) {
@@ -488,5 +488,37 @@ export async function getTelegramLogs() {
   } catch (error) {
     console.error('Failed to fetch telegram_logs:', error);
     return { success: false, data: [], message: error.message };
+  }
+}
+
+/**
+ * Delete a single Telegram log entry from Firestore.
+ */
+export async function deleteTelegramLog(id) {
+  try {
+    if (!id) return { success: false, message: 'Invalid log ID' };
+    await deleteDoc(doc(db, 'telegram_logs', id));
+    return { success: true, message: 'Telegram log deleted' };
+  } catch (error) {
+    console.error('Failed to delete telegram log:', error);
+    return { success: false, message: error.message };
+  }
+}
+
+/**
+ * Clear all Telegram notification logs in Firestore.
+ */
+export async function clearTelegramLogs() {
+  try {
+    const snap = await getDocs(collection(db, 'telegram_logs'));
+    await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+    return {
+      success: true,
+      deletedCount: snap.size,
+      message: 'Telegram history cleared successfully'
+    };
+  } catch (error) {
+    console.error('Failed to clear telegram_logs:', error);
+    return { success: false, message: error.message };
   }
 }

@@ -53,6 +53,7 @@ export default function AdminDashboardView() {
   const [coupons, setCoupons] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [telegramLogs, setTelegramLogs] = useState([]);
+  const [clearingHistory, setClearingHistory] = useState(false);
   const [dbStatus, setDbStatus] = useState(null);
   const [testingDb, setTestingDb] = useState(false);
   const [dbConfigForm, setDbConfigForm] = useState({
@@ -333,6 +334,76 @@ export default function AdminDashboardView() {
       loadAllAdminData();
     } catch (err) {
       showToast(err?.message || 'Telegram test error', 'error');
+    }
+  };
+
+  // Handle Delete Single Telegram Log
+  const handleDeleteTelegramLog = async (logId) => {
+    try {
+      const res = await api.deleteTelegramLog(logId);
+      if (res.success) {
+        setTelegramLogs(prev => prev.filter(item => item.id !== logId));
+        showToast(t('បានលុបកំណត់ត្រា Telegram ១ រួចរាល់', 'Deleted Telegram log entry'));
+      } else {
+        showToast(res.message || t('លុបកំណត់ត្រាបរាជ័យ', 'Failed to delete log'), 'error');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Delete log error', 'error');
+    }
+  };
+
+  // Handle Clear All Telegram Notification History
+  const handleClearTelegramHistory = async () => {
+    if (telegramLogs.length === 0) return;
+    const confirmed = window.confirm(
+      t(
+        `តើអ្នកប្រាកដជាចង់សម្អាតប្រវត្តិ Telegram ទាំង ${telegramLogs.length} មែនទេ?`,
+        `Are you sure you want to clear all ${telegramLogs.length} Telegram history logs?`
+      )
+    );
+    if (!confirmed) return;
+
+    try {
+      setClearingHistory(true);
+      const res = await api.clearTelegramLogs();
+      if (res.success) {
+        setTelegramLogs([]);
+        showToast(t('បានសម្អាតប្រវត្តិ Telegram ទាំងអស់រួចរាល់!', 'Telegram history cleared!'));
+      } else {
+        showToast(res.message || t('សម្អាតប្រវត្តិបរាជ័យ', 'Failed to clear history'), 'error');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Clear history error', 'error');
+    } finally {
+      setClearingHistory(false);
+    }
+  };
+
+  // Handle Clear All Order History
+  const handleClearOrderHistory = async () => {
+    if (orders.length === 0) return;
+    const confirmed = window.confirm(
+      t(
+        `តើអ្នកប្រាកដជាចង់សម្អាតប្រវត្តិការបញ្ជាទិញទាំង ${orders.length} មែនទេ? សកម្មភាពនេះមិនអាចត្រឡប់វិញបានទេ!`,
+        `Are you sure you want to clear all ${orders.length} orders from history? This cannot be undone!`
+      )
+    );
+    if (!confirmed) return;
+
+    try {
+      setClearingHistory(true);
+      const res = await api.clearAllOrders();
+      if (res.success) {
+        setOrders([]);
+        showToast(t('បានសម្អាតប្រវត្តិការបញ្ជាទិញទាំងអស់រួចរាល់!', 'Order history cleared!'));
+        await loadAllAdminData();
+      } else {
+        showToast(res.message || t('សម្អាតប្រវត្តិបរាជ័យ', 'Failed to clear order history'), 'error');
+      }
+    } catch (err) {
+      showToast(err?.message || 'Clear order history error', 'error');
+    } finally {
+      setClearingHistory(false);
     }
   };
 
@@ -665,29 +736,44 @@ export default function AdminDashboardView() {
         {/* ---------------- TAB 3: ORDERS ---------------- */}
         {activeTab === 'orders' && (
           <div>
-            {/* Filter Tabs */}
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '20px', flexWrap: 'wrap' }}>
-              {[
-                { key: 'all', km: 'ទាំងអស់', en: 'All' },
-                { key: 'Confirmed', km: 'បានបញ្ជាក់', en: 'Confirmed' },
-                { key: 'Processing', km: 'កំពុងរៀបចំ', en: 'Processing' },
-                { key: 'Shipped', km: 'កំពុងដឹកជញ្ជូន', en: 'Shipped' },
-                { key: 'Delivered', km: 'បានដឹកដល់', en: 'Delivered' },
-                { key: 'Cancelled', km: 'បានបោះបង់', en: 'Cancelled' }
-              ].map(st => (
-                <button
-                  key={st.key}
-                  onClick={() => setOrderStatusFilter(st.key)}
-                  className="btn btn-secondary btn-sm"
-                  style={{
-                    borderColor: orderStatusFilter === st.key ? 'var(--accent-primary)' : 'var(--border-light)',
-                    background: orderStatusFilter === st.key ? 'rgba(255, 94, 54, 0.2)' : 'transparent',
-                    color: orderStatusFilter === st.key ? 'var(--accent-primary)' : 'var(--text-secondary)'
-                  }}
-                >
-                  {t(st.km, st.en)}
-                </button>
-              ))}
+            {/* Filter Tabs & Clear History */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                {[
+                  { key: 'all', km: 'ទាំងអស់', en: 'All' },
+                  { key: 'Confirmed', km: 'បានបញ្ជាក់', en: 'Confirmed' },
+                  { key: 'Processing', km: 'កំពុងរៀបចំ', en: 'Processing' },
+                  { key: 'Shipped', km: 'កំពុងដឹកជញ្ជូន', en: 'Shipped' },
+                  { key: 'Delivered', km: 'បានដឹកដល់', en: 'Delivered' },
+                  { key: 'Cancelled', km: 'បានបោះបង់', en: 'Cancelled' }
+                ].map(st => (
+                  <button
+                    key={st.key}
+                    onClick={() => setOrderStatusFilter(st.key)}
+                    className="btn btn-secondary btn-sm"
+                    style={{
+                      borderColor: orderStatusFilter === st.key ? 'var(--accent-primary)' : 'var(--border-light)',
+                      background: orderStatusFilter === st.key ? 'rgba(255, 94, 54, 0.2)' : 'transparent',
+                      color: orderStatusFilter === st.key ? 'var(--accent-primary)' : 'var(--text-secondary)'
+                    }}
+                  >
+                    {t(st.km, st.en)}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={handleClearOrderHistory}
+                disabled={clearingHistory || orders.length === 0}
+                className="btn btn-secondary btn-sm"
+                style={{
+                  color: orders.length === 0 ? 'var(--text-muted)' : '#ef4444',
+                  borderColor: orders.length === 0 ? 'var(--border-light)' : 'rgba(239, 68, 68, 0.4)',
+                  opacity: clearingHistory || orders.length === 0 ? 0.55 : 1,
+                  cursor: clearingHistory || orders.length === 0 ? 'not-allowed' : 'pointer'
+                }}
+              >
+                <Trash2 size={14} /> {t('សម្អាតប្រវត្តិ', 'Clear History')}
+              </button>
             </div>
 
             <div className="glass-panel" style={{ padding: '24px', borderRadius: 'var(--radius-lg)' }}>
@@ -836,16 +922,31 @@ export default function AdminDashboardView() {
         {/* ---------------- TAB 6: TELEGRAM LOGS ---------------- */}
         {activeTab === 'telegram' && (
           <div className="glass-panel" style={{ padding: '24px', borderRadius: 'var(--radius-lg)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '18px' }}>
               <div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{t('កំណត់ត្រាផ្ញើដំណឹង Telegram', 'Telegram Notification Logs')}</h3>
                 <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                   {t('រាល់ពេលមានការបញ្ជាទិញថ្មី ឬប្តូរស្ថានភាព ប្រព័ន្ធនឹងផ្ញើដំណឹងទៅកាន់ Telegram', 'Every new order or status update automatically dispatches a Telegram alert')}
                 </p>
               </div>
-              <button onClick={() => handleTestTelegram()} className="btn btn-primary btn-sm">
-                <Send size={14} /> {t('ផ្ញើសារសាកល្បង', 'Send Test Alert')}
-              </button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  onClick={handleClearTelegramHistory}
+                  disabled={clearingHistory || telegramLogs.length === 0}
+                  className="btn btn-secondary btn-sm"
+                  style={{
+                    color: telegramLogs.length === 0 ? 'var(--text-muted)' : '#ef4444',
+                    borderColor: telegramLogs.length === 0 ? 'var(--border-light)' : 'rgba(239, 68, 68, 0.4)',
+                    opacity: clearingHistory || telegramLogs.length === 0 ? 0.55 : 1,
+                    cursor: clearingHistory || telegramLogs.length === 0 ? 'not-allowed' : 'pointer'
+                  }}
+                >
+                  <Trash2 size={14} /> {t('សម្អាតប្រវត្តិ Telegram', 'Clear Telegram History')}
+                </button>
+                <button onClick={() => handleTestTelegram()} className="btn btn-primary btn-sm">
+                  <Send size={14} /> {t('ផ្ញើសារសាកល្បង', 'Send Test Alert')}
+                </button>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -879,9 +980,27 @@ export default function AdminDashboardView() {
                     <span style={{ fontWeight: 700, color: accentColor }}>
                       {isDelivered ? '✅ ' : '⚠️ '}{log.status}
                     </span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      {log.orderId ? `#${log.orderId} • ` : ''}{log.timestamp ? new Date(log.timestamp).toLocaleString() : ''}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        {log.orderId ? `#${log.orderId} • ` : ''}{log.timestamp ? new Date(log.timestamp).toLocaleString() : ''}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteTelegramLog(log.id)}
+                        title={t('លុបកំណត់ត្រានេះ', 'Delete log')}
+                        style={{
+                          background: 'transparent',
+                          border: 'none',
+                          color: 'var(--text-muted)',
+                          cursor: 'pointer',
+                          padding: '2px',
+                          display: 'inline-flex',
+                          alignItems: 'center'
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
                   </div>
                   <pre style={{
                     fontFamily: 'inherit',
