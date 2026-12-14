@@ -86,7 +86,13 @@ export default function AdminDashboardView() {
     sizes: [39, 40, 41, 42, 43],
     colors: ['Black', 'White'],
     material: 'Breathable Mesh',
-    images: ['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80'],
+    gender: 'Unisex',
+    isFeatured: true,
+    isNewArrival: true,
+    badge: 'New',
+    rating: 5.0,
+    reviewCount: 0,
+    images: ['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85'],
     description: ''
   });
 
@@ -174,7 +180,13 @@ export default function AdminDashboardView() {
       sizes: [39, 40, 41, 42, 43],
       colors: ['Black', 'White'],
       material: 'Breathable Mesh',
-      images: ['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80'],
+      gender: 'Unisex',
+      isFeatured: true,
+      isNewArrival: true,
+      badge: 'New',
+      rating: 5.0,
+      reviewCount: 0,
+      images: ['https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1000&q=85'],
       description: ''
     });
     setShowProductModal(true);
@@ -193,6 +205,12 @@ export default function AdminDashboardView() {
       sizes: prod.sizes || [39, 40, 41, 42, 43],
       colors: prod.colors || ['Black'],
       material: prod.material || '',
+      gender: prod.gender || 'Unisex',
+      isFeatured: prod.isFeatured ?? true,
+      isNewArrival: prod.isNewArrival ?? true,
+      badge: prod.badge || 'New',
+      rating: prod.rating || 5.0,
+      reviewCount: prod.reviewCount || 0,
       images: prod.images || [],
       description: prod.description || ''
     });
@@ -202,15 +220,30 @@ export default function AdminDashboardView() {
   const handleSaveProduct = async (e) => {
     e.preventDefault();
     try {
+      const priceNum = Number(productForm.price) || 0;
+      const origNum = Number(productForm.originalPrice) || priceNum;
+      const discountPercent = origNum > priceNum
+        ? Math.round(((origNum - priceNum) / origNum) * 100)
+        : 0;
+      const payload = {
+        ...productForm,
+        price: priceNum,
+        originalPrice: origNum,
+        stock: Number(productForm.stock) || 0,
+        discountPercent,
+        isFeatured: productForm.isFeatured ?? true,
+        isNewArrival: productForm.isNewArrival ?? true
+      };
+
       if (editingProduct) {
-        const res = await api.updateProduct(editingProduct.id, productForm);
+        const res = await api.updateProduct(editingProduct.id, payload);
         if (res.success) {
           showToast('បានកែប្រែទិន្នន័យស្បែកជើងជោគជ័យ!');
           setShowProductModal(false);
           loadAllAdminData();
         }
       } else {
-        const res = await api.createProduct(productForm);
+        const res = await api.createProduct(payload);
         if (res.success) {
           showToast('បានបន្ថែមស្បែកជើងថ្មីចូលក្នុងស្តុក!');
           setShowProductModal(false);

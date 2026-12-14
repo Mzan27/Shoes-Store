@@ -23,8 +23,10 @@ export default function HomeView({ onOpenSizeGuide }) {
 
         if (prodRes.success && prodRes.data.length > 0) {
           setAllProducts(prodRes.data);
-          setFeaturedProducts(prodRes.data.filter(p => p.isFeatured));
-          setNewArrivals(prodRes.data.filter(p => p.isNewArrival || p.badge === 'New'));
+          const featured = prodRes.data.filter(p => p.isFeatured);
+          const arrivals = prodRes.data.filter(p => p.isNewArrival || p.badge === 'New');
+          setFeaturedProducts(featured.length > 0 ? featured : prodRes.data);
+          setNewArrivals(arrivals.length > 0 ? arrivals : prodRes.data);
         }
       } catch (err) {
         console.error('Failed to load home data:', err);
