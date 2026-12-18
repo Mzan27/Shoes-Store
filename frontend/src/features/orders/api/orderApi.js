@@ -60,29 +60,66 @@ async function sendOfflineTelegramOrderAlert(order) {
       return { sent: false };
     }
 
+    const escHtml = (v) =>
+      String(v ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+
+    const storeName = escHtml(settings.storeName || 'StepUp Shoes Store');
+    const dateStr = new Date(order.createdAt || Date.now()).toLocaleString('en-US', {
+      timeZone: 'Asia/Phnom_Penh',
+    });
     const items = Array.isArray(order.items) ? order.items : [];
     const itemsText = items
-      .map(
-        (item, idx) =>
-          `${idx + 1}. <b>${item.name || item.title || 'Shoe'}</b>\n` +
-          `   Size: ${item.size || '-'} | Color: ${item.color || '-'} | Qty: x${item.quantity || item.qty || 1} — <b>$${(
-            Number(item.price || 0) * Number(item.quantity || item.qty || 1)
-          ).toFixed(2)}</b>`
-      )
+      .map((item, idx) => {
+        const qty = Number(item.quantity || item.qty || 1);
+        const lineTotal = (Number(item.price || 0) * qty).toFixed(2);
+        const sizeLabel = String(item.size || '-').startsWith('EU') ? item.size : `EU ${item.size || '-'}`;
+        return (
+          `${idx + 1}. <b>${escHtml(item.name || item.title || 'Shoe')}</b>\n` +
+          `   ទំហំ: ${escHtml(sizeLabel)} | ពណ៌: ${escHtml(item.color || '-')} | ចំនួន: x${qty} — <b>$${lineTotal}</b>`
+        );
+      })
       .join('\n');
 
-    const total = Number(order.totalAmount || order.grandTotal || 0).toFixed(2);
+    const subtotal = Number(
+      order.subtotal ??
+        items.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || it.qty || 1), 0)
+    ).toFixed(2);
+    const shippingFee = Number(order.shippingFee ?? 0).toFixed(2);
+    const discount = Number(order.discountAmount ?? order.discount ?? 0);
+    const total = Number(order.totalAmount ?? order.grandTotal ?? subtotal).toFixed(2);
+
     const text = [
-      '🛒 <b>មានការបញ្ជាទិញថ្មី! (New Order)</b>',
-      '━━━━━━━━━━━━━━━━━━━━',
-      `🆔 <b>លេខកូដ:</b> <code>${order.orderCode}</code>`,
-      `👤 <b>អតិថិជន:</b> ${order.customerName || 'Guest'} (${order.customerPhone || order.phone || '-'})`,
-      `📍 <b>អាសយដ្ឋាន:</b> ${order.shippingAddress || '-'}`,
-      `💳 <b>ទូទាត់:</b> ${order.paymentMethod || '-'} (${order.paymentStatus || 'unpaid'})`,
-      itemsText ? `\n👟 <b>ទំនិញ (${items.length}):</b>\n${itemsText}` : '',
-      `\n💰 <b>សរុប: $${total}</b>`,
+      `🛒 <b>មានការបញ្ជាទិញថ្មី! (New Order) - ${storeName}</b>`,
+      '━━━━━━━━━━━━━━━━━━━━━━',
+      `🆔 <b>លេខកូដ:</b> <code>${escHtml(order.orderCode)}</code>`,
+      `📅 <b>កាលបរិច្ឆេទ:</b> ${escHtml(dateStr)}`,
+      '',
+      '👤 <b>ព័ត៌មានអតិថិជន:</b>',
+      `• ឈ្មោះ: ${escHtml(order.customerName || 'Guest')}`,
+      `• លេខទូរស័ព្ទ: ${escHtml(order.customerPhone || order.phone || '-')}`,
+      `• អ៊ីមែល: ${escHtml(order.customerEmail || order.email || '-')}`,
+      '',
+      '📍 <b>អាសយដ្ឋានដឹកជញ្ជូន:</b>',
+      escHtml(order.shippingAddress || '-'),
+      '',
+      '💳 <b>ការទូទាត់ &amp; ស្ថានភាព:</b>',
+      `• វិធីទូទាត់: <b>${escHtml(String(order.paymentMethod || '-').toUpperCase())}</b>`,
+      `• ស្ថានភាពទូទាត់: <code>${escHtml(order.paymentStatus || 'unpaid')}</code>`,
+      `• ស្ថានភាពដឹកជញ្ជូន: <code>${escHtml(order.status || 'pending')}</code>`,
+      '',
+      `👟 <b>ទំនិញដែលបានកុម្ម៉ង់ (${items.length}):</b>`,
+      itemsText || '• -',
+      '',
+      '━━━━━━━━━━━━━━━━━━━━━━',
+      `• តម្លៃទំនិញសរុប: $${subtotal}`,
+      `• សេវាដឹកជញ្ជូន: $${shippingFee}`,
+      discount > 0 ? `• បញ្ចុះតម្លៃ: -$${discount.toFixed(2)}` : null,
+      `💰 <b>សរុបត្រូវបង់: $${total}</b>`,
     ]
-      .filter(Boolean)
+      .filter((line) => line !== null)
       .join('\n');
 
     const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
