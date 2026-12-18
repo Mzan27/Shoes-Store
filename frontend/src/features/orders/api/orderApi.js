@@ -1,7 +1,38 @@
 import { httpClient } from '../../../shared/api/httpClient';
 import { ENDPOINTS } from '../../../shared/api/endpoints';
+import {
+  firestoreListCollection,
+  firestoreSetDoc,
+  firestorePatchFields,
+  firestoreDeleteDoc,
+} from '../../../shared/api/firestoreRest';
 
 const OFFLINE_ORDERS_KEY = 'stepup_offline_orders';
+
+function normalizeOrderDoc(doc) {
+  if (!doc) return null;
+  const orderNumber = String(doc.orderNumber || doc.orderCode || doc.id || '').replace(/^#/, '');
+  const orderStatus = doc.orderStatus || doc.status || 'pending';
+  const paymentStatus = doc.paymentStatus || doc.payStatus || 'unpaid';
+  const totalAmount = Number(doc.totalAmount ?? doc.grandTotal ?? doc.total ?? 0);
+  return {
+    ...doc,
+    id: doc.id || orderNumber,
+    orderNumber,
+    orderCode: doc.orderCode || `#${orderNumber}`,
+    customerName: doc.customerName || doc.customer || doc.name || 'Guest',
+    customerPhone: doc.customerPhone || doc.phone || '',
+    customerEmail: doc.customerEmail || doc.email || '',
+    shippingAddress: doc.shippingAddress || doc.address || '',
+    paymentMethod: doc.paymentMethod || doc.payment || 'COD',
+    paymentStatus,
+    status: orderStatus,
+    orderStatus,
+    totalAmount,
+    grandTotal: totalAmount,
+    createdAt: doc.createdAt || doc._createTime || new Date().toISOString(),
+  };
+}
 
 function getOfflineOrders() {
   try {
@@ -157,17 +188,66 @@ export async function createOrder(orderData) {
     const now = new Date();
     const dateCode = now.toISOString().slice(0, 10).replace(/-/g, '');
     const rand = Math.floor(1000 + Math.random() * 9000);
-    const created = {
+    const docId = String(orderData.orderNumber || orderData.orderCode || `ORD-${dateCode}-${rand}`).replace(/^#/, '');
+    const items = Array.isArray(orderData.items) ? orderData.items : [];
+    const subtotal = Number(
+      orderData.subtotal ??
+        items.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || it.qty || 1), 0)
+    );
+    const shippingFee = Number(orderData.shippingFee ?? 0);
+    const discountAmount = Number(orderData.discountAmount ?? orderData.discount ?? 0);
+    const totalAmount = Number(orderData.totalAmount ?? orderData.grandTotal ?? subtotal + shippingFee - discountAmount);
+
+    const created = normalizeOrderDoc({
       ...orderData,
-      id: `ord-${Date.now()}`,
-      orderCode: orderData.orderCode || `#ORD-${dateCode}-${rand}`,
-      status: orderData.status || 'pending',
+      id: docId,
+      orderNumber: docId,
+      orderCode: `#${docId}`,
+      subtotal,
+      shippingFee,
+      discountAmount,
+      totalAmount,
+      status: orderData.status || orderData.orderStatus || 'pending',
+      orderStatus: orderData.orderStatus || orderData.status || 'pending',
       paymentStatus: orderData.paymentStatus || (orderData.paymentMethod === 'khqr' ? 'paid' : 'unpaid'),
       createdAt: now.toISOString(),
-    };
-    saveOfflineOrders([created, ...getOfflineOrders()]);
+    });
+
+    let savedToFirebase = false;
+    try {
+      await firestoreSetDoc('orders', docId, {
+        id: docId,
+        orderNumber: docId,
+        orderCode: `#${docId}`,
+        customerName: created.customerName,
+        customerPhone: created.customerPhone,
+        customerEmail: created.customerEmail,
+        shippingAddress: created.shippingAddress,
+        paymentMethod: created.paymentMethod,
+        paymentStatus: created.paymentStatus,
+        status: created.status,
+        orderStatus: created.orderStatus,
+        items,
+        subtotal,
+        shippingFee,
+        discountAmount,
+        totalAmount,
+        createdAt: created.createdAt,
+      });
+      savedToFirebase = true;
+    } catch (err) {
+      console.error('Failed to save order to Firestore:', err);
+    }
+
+    saveOfflineOrders([created, ...getOfflineOrders().filter((o) => o.id !== docId)]);
     const telegramAlert = await sendOfflineTelegramOrderAlert(created);
-    return { success: true, data: created, telegramAlert, offlineFallback: true };
+    return {
+      success: true,
+      data: created,
+      telegramAlert,
+      savedToFirebase,
+      offlineFallback: true,
+    };
   }
   return res;
 }
@@ -175,9 +255,17 @@ export async function createOrder(orderData) {
 export async function trackOrder(queryStr) {
   const res = await httpClient.get(ENDPOINTS.ORDER_TRACK(queryStr), null, { auth: false });
   if (res.networkError) {
-    const q = String(queryStr || '').trim().toLowerCase();
-    const matches = getOfflineOrders().filter(
+    const q = String(queryStr || '').trim().replace(/^#/, '').toLowerCase();
+    let list = [];
+    try {
+      const docs = await firestoreListCollection('orders', 100);
+      list = docs.map(normalizeOrderDoc).filter(Boolean);
+    } catch {
+      list = getOfflineOrders().map(normalizeOrderDoc).filter(Boolean);
+    }
+    const matches = list.filter(
       (o) =>
+        String(o.orderNumber || o.id || '').toLowerCase().includes(q) ||
         String(o.orderCode || '').toLowerCase().includes(q) ||
         String(o.customerPhone || o.phone || '').toLowerCase().includes(q)
     );
@@ -189,15 +277,23 @@ export async function trackOrder(queryStr) {
 export async function fetchAdminOrders(status = 'all', search = '') {
   const res = await httpClient.get(ENDPOINTS.ADMIN_ORDERS, { status, search });
   if (res.networkError) {
-    let list = getOfflineOrders();
+    let list = [];
+    try {
+      const docs = await firestoreListCollection('orders', 100);
+      list = docs.map(normalizeOrderDoc).filter(Boolean);
+      list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      saveOfflineOrders(list);
+    } catch {
+      list = getOfflineOrders().map(normalizeOrderDoc).filter(Boolean);
+    }
     if (status && status !== 'all') {
-      list = list.filter((o) => o.status === status);
+      list = list.filter((o) => (o.orderStatus || o.status) === status);
     }
     if (search) {
       const q = String(search).trim().toLowerCase();
       list = list.filter(
         (o) =>
-          String(o.orderCode || '').toLowerCase().includes(q) ||
+          String(o.orderCode || o.id || '').toLowerCase().includes(q) ||
           String(o.customerName || '').toLowerCase().includes(q) ||
           String(o.customerPhone || o.phone || '').toLowerCase().includes(q)
       );
@@ -214,24 +310,36 @@ export async function updateOrderStatus(orderId, status, note = '', paymentStatu
     paymentStatus,
   });
   if (res.networkError) {
+    const cleanId = String(orderId || '').replace(/^#/, '');
+    const patch = {
+      updatedAt: new Date().toISOString(),
+    };
+    if (status) {
+      patch.status = status;
+      patch.orderStatus = status;
+    }
+    if (paymentStatus) {
+      patch.paymentStatus = paymentStatus;
+      patch.payStatus = paymentStatus;
+    }
+    if (note) patch.statusNote = note;
+
+    try {
+      await firestorePatchFields('orders', cleanId, patch);
+    } catch {
+      // ignore if doc id doesn't exist in Firestore
+    }
+
     let updated = null;
     const next = getOfflineOrders().map((o) => {
-      if (o.id === orderId || o.orderCode === orderId) {
-        updated = {
-          ...o,
-          status: status || o.status,
-          paymentStatus: paymentStatus || o.paymentStatus,
-          statusNote: note || o.statusNote,
-          updatedAt: new Date().toISOString(),
-        };
+      if (o.id === orderId || o.id === cleanId || o.orderCode === orderId) {
+        updated = normalizeOrderDoc({ ...o, ...patch });
         return updated;
       }
       return o;
     });
     saveOfflineOrders(next);
-    return updated
-      ? { success: true, data: updated, offlineFallback: true }
-      : { success: false, status: 404, message: 'Order not found' };
+    return { success: true, data: updated || { id: cleanId, ...patch }, offlineFallback: true };
   }
   return res;
 }
@@ -239,7 +347,13 @@ export async function updateOrderStatus(orderId, status, note = '', paymentStatu
 export async function deleteOrder(orderId) {
   const res = await httpClient.delete(ENDPOINTS.ADMIN_ORDER(orderId));
   if (res.networkError) {
-    saveOfflineOrders(getOfflineOrders().filter((o) => o.id !== orderId && o.orderCode !== orderId));
+    const cleanId = String(orderId || '').replace(/^#/, '');
+    try {
+      await firestoreDeleteDoc('orders', cleanId);
+    } catch {
+      // ignore
+    }
+    saveOfflineOrders(getOfflineOrders().filter((o) => o.id !== orderId && o.id !== cleanId && o.orderCode !== orderId));
     return { success: true, offlineFallback: true };
   }
   return res;
@@ -248,6 +362,12 @@ export async function deleteOrder(orderId) {
 export async function clearAllOrders() {
   const res = await httpClient.delete(ENDPOINTS.ADMIN_ORDERS);
   if (res.networkError) {
+    try {
+      const docs = await firestoreListCollection('orders', 100);
+      await Promise.all(docs.map((d) => firestoreDeleteDoc('orders', d.id)));
+    } catch {
+      // ignore
+    }
     saveOfflineOrders([]);
     return { success: true, offlineFallback: true };
   }

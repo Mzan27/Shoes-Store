@@ -1,6 +1,7 @@
 import { httpClient } from '../../../shared/api/httpClient';
 import { ENDPOINTS } from '../../../shared/api/endpoints';
 import { MOCK_PRODUCTS } from '../../../data/mockData';
+import { firestoreListCollection } from '../../../shared/api/firestoreRest';
 
 const OFFLINE_SETTINGS_KEY = 'stepup_offline_settings';
 const OFFLINE_TELEGRAM_KEY = 'stepup_offline_telegram_logs';
@@ -45,12 +46,24 @@ export async function fetchAdminDashboard() {
     try {
       const pRaw = localStorage.getItem('stepup_offline_products');
       if (pRaw) products = JSON.parse(pRaw);
-      const oRaw = localStorage.getItem('stepup_offline_orders');
-      if (oRaw) orders = JSON.parse(oRaw);
     } catch {
       // ignore
     }
-    const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount || o.grandTotal || 0), 0);
+    try {
+      orders = await firestoreListCollection('orders', 100);
+      orders.sort((a, b) => new Date(b.createdAt || b._createTime || 0) - new Date(a.createdAt || a._createTime || 0));
+    } catch {
+      try {
+        const oRaw = localStorage.getItem('stepup_offline_orders');
+        if (oRaw) orders = JSON.parse(oRaw);
+      } catch {
+        // ignore
+      }
+    }
+    const totalRevenue = orders.reduce(
+      (sum, o) => sum + Number(o.totalAmount ?? o.grandTotal ?? o.total ?? 0),
+      0
+    );
     return {
       success: true,
       data: {
@@ -58,7 +71,7 @@ export async function fetchAdminDashboard() {
           totalRevenue,
           totalOrders: orders.length,
           totalProducts: products.length,
-          pendingOrders: orders.filter((o) => o.status === 'pending').length,
+          pendingOrders: orders.filter((o) => (o.orderStatus || o.status || 'pending') === 'pending').length,
         },
         recentOrders: orders.slice(0, 5),
       },
