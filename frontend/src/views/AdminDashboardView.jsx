@@ -1085,17 +1085,41 @@ export default function AdminDashboardView() {
               <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
                 💡 វិធីយក: បង្កើត Bot ជាមួយ <b>@BotFather</b> ដើម្បីយក Bot Token និងផ្ញើសារទៅ <b>@userinfobot</b> ដើម្បីយក Chat ID (រួចចុច <b>/start</b> លើ Bot របស់អ្នកជាមុនសិន)។
               </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  await api.updateStoreSettings(storeSettings);
-                  await handleTestTelegram(storeSettings);
-                }}
-                className="btn btn-secondary btn-sm"
-                style={{ marginTop: '10px' }}
-              >
-                <Send size={14} color="#00d2ff" /> {t('រក្សាទុក និងផ្ញើសារសាកល្បង Telegram', 'Save & Test Telegram Bot')}
-              </button>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await api.updateStoreSettings(storeSettings);
+                    await handleTestTelegram(storeSettings);
+                  }}
+                  className="btn btn-secondary btn-sm"
+                >
+                  <Send size={14} color="#00d2ff" /> {t('រក្សាទុក និងផ្ញើសារសាកល្បង Telegram', 'Save & Test Telegram Bot')}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await handleTestTelegram(storeSettings);
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderColor: 'rgba(56, 189, 248, 0.35)', color: '#38bdf8' }}
+                >
+                  <Send size={14} /> {t('ផ្ញើសារទៅ Chat ID ម្តងទៀត', 'Resend Chat ID')}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const updated = { ...storeSettings, telegramChatId: '' };
+                    setStoreSettings(updated);
+                    await api.updateStoreSettings(updated);
+                    showToast(t('បានកំណត់ Telegram Chat ID ឡើងវិញ', 'Telegram Chat ID reset'));
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderColor: 'rgba(239, 68, 68, 0.35)', color: '#f87171' }}
+                >
+                  <RefreshCw size={14} /> {t('កំណត់ Chat ID ឡើងវិញ', 'Reset Chat ID')}
+                </button>
+              </div>
             </div>
 
             <div className="form-group">
