@@ -1,45 +1,179 @@
 import { httpClient } from '../../../shared/api/httpClient';
 import { ENDPOINTS } from '../../../shared/api/endpoints';
+import { MOCK_PRODUCTS } from '../../../data/mockData';
+
+const OFFLINE_SETTINGS_KEY = 'stepup_offline_settings';
+const OFFLINE_TELEGRAM_KEY = 'stepup_offline_telegram_logs';
+
+const DEFAULT_OFFLINE_SETTINGS = {
+  storeName: 'StepUp Shoes Store',
+  adminEmail: 'chhoyyeanseou5@gmail.com',
+  phone: '+855 12 345 678',
+  telegramBotToken: '',
+  telegramChatId: '',
+};
+
+function getOfflineSettings() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_SETTINGS_KEY);
+    if (raw) return { ...DEFAULT_OFFLINE_SETTINGS, ...JSON.parse(raw) };
+  } catch {
+    // ignore
+  }
+  return DEFAULT_OFFLINE_SETTINGS;
+}
+
+function getOfflineTelegramLogs() {
+  try {
+    const raw = localStorage.getItem(OFFLINE_TELEGRAM_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
 
 export async function fetchAdminDashboard() {
-  return httpClient.get(ENDPOINTS.ADMIN_DASHBOARD);
+  const res = await httpClient.get(ENDPOINTS.ADMIN_DASHBOARD);
+  if (res.networkError) {
+    let products = MOCK_PRODUCTS;
+    let orders = [];
+    try {
+      const pRaw = localStorage.getItem('stepup_offline_products');
+      if (pRaw) products = JSON.parse(pRaw);
+      const oRaw = localStorage.getItem('stepup_offline_orders');
+      if (oRaw) orders = JSON.parse(oRaw);
+    } catch {
+      // ignore
+    }
+    const totalRevenue = orders.reduce((sum, o) => sum + Number(o.totalAmount || o.grandTotal || 0), 0);
+    return {
+      success: true,
+      data: {
+        metrics: {
+          totalRevenue,
+          totalOrders: orders.length,
+          totalProducts: products.length,
+          pendingOrders: orders.filter((o) => o.status === 'pending').length,
+        },
+        recentOrders: orders.slice(0, 5),
+      },
+      offlineFallback: true,
+    };
+  }
+  return res;
 }
 
 export async function fetchStoreSettings() {
-  // Try admin settings first if logged in, fallback to public storefront settings
   const adminRes = await httpClient.get(ENDPOINTS.ADMIN_SETTINGS);
   if (adminRes.success) return adminRes;
-  return httpClient.get(ENDPOINTS.SETTINGS_PUBLIC, null, { auth: false });
+  const publicRes = await httpClient.get(ENDPOINTS.SETTINGS_PUBLIC, null, { auth: false });
+  if (publicRes.networkError) {
+    return { success: true, data: getOfflineSettings(), offlineFallback: true };
+  }
+  return publicRes;
 }
 
 export async function updateStoreSettings(settings) {
-  return httpClient.put(ENDPOINTS.ADMIN_SETTINGS, settings);
+  const res = await httpClient.put(ENDPOINTS.ADMIN_SETTINGS, settings);
+  if (res.networkError) {
+    const next = { ...getOfflineSettings(), ...settings };
+    try {
+      localStorage.setItem(OFFLINE_SETTINGS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    return { success: true, data: next, offlineFallback: true };
+  }
+  return res;
 }
 
 export async function fetchTelegramLogs() {
-  return httpClient.get(ENDPOINTS.ADMIN_TELEGRAM_LOGS);
+  const res = await httpClient.get(ENDPOINTS.ADMIN_TELEGRAM_LOGS);
+  if (res.networkError) {
+    return { success: true, data: getOfflineTelegramLogs(), offlineFallback: true };
+  }
+  return res;
 }
 
 export async function deleteTelegramLog(id) {
-  return httpClient.delete(ENDPOINTS.ADMIN_TELEGRAM_LOG(id));
+  const res = await httpClient.delete(ENDPOINTS.ADMIN_TELEGRAM_LOG(id));
+  if (res.networkError) {
+    const next = getOfflineTelegramLogs().filter((l) => l.id !== id);
+    try {
+      localStorage.setItem(OFFLINE_TELEGRAM_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    return { success: true, offlineFallback: true };
+  }
+  return res;
 }
 
 export async function clearTelegramLogs() {
-  return httpClient.delete(ENDPOINTS.ADMIN_TELEGRAM_LOGS);
+  const res = await httpClient.delete(ENDPOINTS.ADMIN_TELEGRAM_LOGS);
+  if (res.networkError) {
+    try {
+      localStorage.setItem(OFFLINE_TELEGRAM_KEY, JSON.stringify([]));
+    } catch {
+      // ignore
+    }
+    return { success: true, offlineFallback: true };
+  }
+  return res;
 }
 
 export async function sendTestTelegram(overrideSettings = null) {
-  return httpClient.post(ENDPOINTS.ADMIN_TELEGRAM_TEST, overrideSettings || {});
+  const res = await httpClient.post(ENDPOINTS.ADMIN_TELEGRAM_TEST, overrideSettings || {});
+  if (res.networkError) {
+    const logs = getOfflineTelegramLogs();
+    const entry = {
+      id: `tg-${Date.now()}`,
+      status: 'demo',
+      message: 'Test alert (Vercel static demo mode — connect Backend to send live Telegram)',
+      createdAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(OFFLINE_TELEGRAM_KEY, JSON.stringify([entry, ...logs]));
+    } catch {
+      // ignore
+    }
+    return { success: true, data: entry, offlineFallback: true };
+  }
+  return res;
 }
 
 export async function fetchDatabaseStatus() {
-  return httpClient.get(ENDPOINTS.ADMIN_DB_STATUS);
+  const res = await httpClient.get(ENDPOINTS.ADMIN_DB_STATUS);
+  if (res.networkError) {
+    return {
+      success: true,
+      data: {
+        provider: 'Static Demo (LocalStorage)',
+        connected: true,
+        projectId: 'stepup-shoes-demo',
+      },
+      offlineFallback: true,
+    };
+  }
+  return res;
 }
 
 export async function testDatabaseConnection(config = {}) {
-  return httpClient.post(ENDPOINTS.ADMIN_DB_TEST, config);
+  const res = await httpClient.post(ENDPOINTS.ADMIN_DB_TEST, config);
+  if (res.networkError) {
+    return { success: true, data: { connected: true }, offlineFallback: true };
+  }
+  return res;
 }
 
 export async function uploadProductImage({ dataUrl, fileName }) {
-  return httpClient.post(ENDPOINTS.ADMIN_UPLOAD_IMAGE, { dataUrl, fileName });
+  const res = await httpClient.post(ENDPOINTS.ADMIN_UPLOAD_IMAGE, { dataUrl, fileName });
+  if (res.networkError) {
+    return { success: true, data: { url: dataUrl }, offlineFallback: true };
+  }
+  return res;
 }
