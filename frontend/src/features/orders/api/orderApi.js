@@ -24,6 +24,70 @@ function saveOfflineOrders(orders) {
   }
 }
 
+async function sendOfflineTelegramOrderAlert(order) {
+  try {
+    const rawSettings = localStorage.getItem('stepup_offline_settings');
+    const settings = rawSettings ? JSON.parse(rawSettings) : {};
+    const botToken = String(settings.telegramBotToken || '').trim();
+    const chatId = String(settings.telegramChatId || '').trim();
+    if (!botToken || !chatId || botToken.split(':')[0] === chatId) {
+      return { sent: false };
+    }
+
+    const items = Array.isArray(order.items) ? order.items : [];
+    const itemsText = items
+      .map(
+        (item, idx) =>
+          `${idx + 1}. <b>${item.name || item.title || 'Shoe'}</b>\n` +
+          `   Size: ${item.size || '-'} | Color: ${item.color || '-'} | Qty: x${item.quantity || item.qty || 1} — <b>$${(
+            Number(item.price || 0) * Number(item.quantity || item.qty || 1)
+          ).toFixed(2)}</b>`
+      )
+      .join('\n');
+
+    const total = Number(order.totalAmount || order.grandTotal || 0).toFixed(2);
+    const text = [
+      '🛒 <b>មានការបញ្ជាទិញថ្មី! (New Order)</b>',
+      '━━━━━━━━━━━━━━━━━━━━',
+      `🆔 <b>លេខកូដ:</b> <code>${order.orderCode}</code>`,
+      `👤 <b>អតិថិជន:</b> ${order.customerName || 'Guest'} (${order.customerPhone || order.phone || '-'})`,
+      `📍 <b>អាសយដ្ឋាន:</b> ${order.shippingAddress || '-'}`,
+      `💳 <b>ទូទាត់:</b> ${order.paymentMethod || '-'} (${order.paymentStatus || 'unpaid'})`,
+      itemsText ? `\n👟 <b>ទំនិញ (${items.length}):</b>\n${itemsText}` : '',
+      `\n💰 <b>សរុប: $${total}</b>`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: 'HTML' }),
+    });
+    const tgData = await tgRes.json().catch(() => ({}));
+    const sent = Boolean(tgRes.ok && tgData.ok);
+
+    try {
+      const logsRaw = localStorage.getItem('stepup_offline_telegram_logs');
+      const logs = logsRaw ? JSON.parse(logsRaw) : [];
+      const entry = {
+        id: `tg-${Date.now()}`,
+        orderCode: order.orderCode,
+        status: sent ? 'sent' : 'failed',
+        message: sent ? `Order ${order.orderCode} alert sent` : tgData.description || 'Failed',
+        createdAt: new Date().toISOString(),
+      };
+      localStorage.setItem('stepup_offline_telegram_logs', JSON.stringify([entry, ...logs]));
+    } catch {
+      // ignore
+    }
+
+    return { sent };
+  } catch {
+    return { sent: false };
+  }
+}
+
 export async function createOrder(orderData) {
   const res = await httpClient.post(ENDPOINTS.ORDERS, orderData);
   if (res.networkError) {
@@ -39,7 +103,8 @@ export async function createOrder(orderData) {
       createdAt: now.toISOString(),
     };
     saveOfflineOrders([created, ...getOfflineOrders()]);
-    return { success: true, data: created, offlineFallback: true };
+    const telegramAlert = await sendOfflineTelegramOrderAlert(created);
+    return { success: true, data: created, telegramAlert, offlineFallback: true };
   }
   return res;
 }

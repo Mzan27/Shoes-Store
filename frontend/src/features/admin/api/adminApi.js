@@ -136,6 +136,14 @@ export async function sendTestTelegram(overrideSettings = null) {
     const logs = getOfflineTelegramLogs();
 
     if (botToken && chatId) {
+      if (botToken.split(':')[0] === chatId) {
+        return {
+          success: false,
+          delivered: false,
+          message:
+            'Chat ID មិនអាចដូច Bot ID បានទេ — សូមផ្ញើសារទៅ @userinfobot លើ Telegram ដើម្បីយក Chat ID ផ្ទាល់ខ្លួនរបស់អ្នក ហើយចុច /start លើ Bot ជាមុនសិន',
+        };
+      }
       try {
         const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: 'POST',
@@ -150,6 +158,7 @@ export async function sendTestTelegram(overrideSettings = null) {
         if (!tgRes.ok || !tgData.ok) {
           return {
             success: false,
+            delivered: false,
             message: tgData.description || 'Telegram Bot Token ឬ Chat ID មិនត្រឹមត្រូវ',
           };
         }
@@ -164,14 +173,15 @@ export async function sendTestTelegram(overrideSettings = null) {
         } catch {
           // ignore
         }
-        return { success: true, data: entry, offlineFallback: true };
+        return { success: true, delivered: true, data: entry, offlineFallback: true };
       } catch (err) {
-        return { success: false, message: err?.message || 'មិនអាចផ្ញើសារទៅ Telegram បានទេ' };
+        return { success: false, delivered: false, message: err?.message || 'មិនអាចផ្ញើសារទៅ Telegram បានទេ' };
       }
     }
 
     return {
       success: false,
+      delivered: false,
       message: 'សូមបញ្ចូល Telegram Bot Token និង Telegram Chat ID ជាមុនសិន',
     };
   }
