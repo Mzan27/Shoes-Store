@@ -10,7 +10,7 @@ const DEFAULT_OFFLINE_SETTINGS = {
   contactEmail: 'chhoyyeanseou5@gmail.com',
   contactPhone: '+855 12 345 678',
   telegramBotToken: String(import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '').trim(),
-  telegramChatId: String(import.meta.env.VITE_TELEGRAM_CHAT_ID || '').trim(),
+  telegramChatId: String(import.meta.env.VITE_TELEGRAM_CHAT_ID || '5405390858').trim(),
   returnPolicyDays: 7,
 };
 

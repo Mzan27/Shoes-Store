@@ -29,7 +29,7 @@ async function sendOfflineTelegramOrderAlert(order) {
     const rawSettings = localStorage.getItem('stepup_offline_settings');
     const settings = rawSettings ? JSON.parse(rawSettings) : {};
     const botToken = String(settings.telegramBotToken || import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '').trim();
-    let chatId = String(settings.telegramChatId || import.meta.env.VITE_TELEGRAM_CHAT_ID || '').trim();
+    let chatId = String(settings.telegramChatId || import.meta.env.VITE_TELEGRAM_CHAT_ID || '5405390858').trim();
     if (!botToken) {
       return { sent: false };
     }
