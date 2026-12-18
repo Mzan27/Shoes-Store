@@ -291,13 +291,33 @@ export default function Navbar({ onOpenSizeGuide }) {
                     border: '1px solid var(--border-light)',
                     fontSize: '0.82rem',
                     fontWeight: 600,
-                    maxWidth: '120px'
+                    maxWidth: '170px'
                   }}
                   title={currentUser.email}
                 >
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--text-primary)' }}>
-                    {currentUser.displayName || currentUser.email.split('@')[0]}
+                    {currentUser.name || currentUser.displayName || currentUser.email.split('@')[0]}
                   </span>
+                  {currentUser.photoURL && (
+                    <img
+                      src={currentUser.photoURL}
+                      alt=""
+                      style={{ width: '18px', height: '18px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
+                    />
+                  )}
+                  {currentUser.isAdmin && (
+                    <span style={{
+                      fontSize: '0.65rem',
+                      fontWeight: 800,
+                      padding: '1px 5px',
+                      borderRadius: '6px',
+                      background: 'rgba(255, 94, 54, 0.2)',
+                      color: 'var(--accent-primary)',
+                      flexShrink: 0
+                    }}>
+                      ADMIN
+                    </span>
+                  )}
                 </div>
                 <button
                   onClick={handleLogout}
@@ -337,32 +357,34 @@ export default function Navbar({ onOpenSizeGuide }) {
               </button>
             )}
 
-            {/* Admin Switcher Button */}
-            <button 
-              onClick={() => {
-                if (isAdminMode || currentView === 'admin') {
-                  navigateTo('home');
-                } else {
-                  navigateTo('admin');
-                }
-              }}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                padding: '5px 10px',
-                borderRadius: '16px',
-                border: '1px solid ' + ((isAdminMode || currentView === 'admin') ? 'var(--accent-primary)' : 'var(--border-light)'),
-                background: (isAdminMode || currentView === 'admin') ? 'rgba(255, 87, 34, 0.15)' : 'rgba(255, 255, 255, 0.04)',
-                color: (isAdminMode || currentView === 'admin') ? 'var(--accent-primary)' : 'var(--text-muted)',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap',
-                flexShrink: 0
-              }}
-            >
-              <span>{(isAdminMode || currentView === 'admin') ? t('🏪 ហាង', '🏪 Store') : '⚙️ Admin'}</span>
-            </button>
+            {/* Admin Switcher Button (visible only when logged in as Admin) */}
+            {currentUser?.isAdmin && (
+              <button 
+                onClick={() => {
+                  if (isAdminMode || currentView === 'admin') {
+                    navigateTo('home');
+                  } else {
+                    navigateTo('admin');
+                  }
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  padding: '5px 10px',
+                  borderRadius: '16px',
+                  border: '1px solid ' + ((isAdminMode || currentView === 'admin') ? 'var(--accent-primary)' : 'var(--border-light)'),
+                  background: (isAdminMode || currentView === 'admin') ? 'rgba(255, 87, 34, 0.15)' : 'rgba(255, 255, 255, 0.04)',
+                  color: (isAdminMode || currentView === 'admin') ? 'var(--accent-primary)' : 'var(--text-muted)',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                  flexShrink: 0
+                }}
+              >
+                <span>{(isAdminMode || currentView === 'admin') ? t('🏪 ហាង', '🏪 Store') : '⚙️ Admin'}</span>
+              </button>
+            )}
 
             {/* Mobile Hamburger Toggle Button */}
             <button

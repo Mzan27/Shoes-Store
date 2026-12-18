@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import * as api from '../services/api';
 import ProductCard from '../components/ProductCard';
+import { FALLBACK_SHOE_IMAGE } from '../shared/utils/imageOptimizer';
 import { 
   Star, 
   Heart, 
@@ -13,7 +14,9 @@ import {
   ArrowLeft, 
   Send,
   CheckCircle2,
-  Share2
+  Share2,
+  ZoomIn,
+  X
 } from 'lucide-react';
 
 export default function ProductDetailView({ onOpenSizeGuide }) {
@@ -30,6 +33,7 @@ export default function ProductDetailView({ onOpenSizeGuide }) {
 
   const [product, setProduct] = useState(null);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [zoomOpen, setZoomOpen] = useState(false);
   const [selectedSize, setSelectedSize] = useState(null);
   const [selectedColor, setSelectedColor] = useState('');
   const [quantity, setQuantity] = useState(1);
@@ -72,6 +76,11 @@ export default function ProductDetailView({ onOpenSizeGuide }) {
   }
 
   const isFavorite = isProductInWishlist(product.id);
+  const galleryImages =
+    (product.colorImages && selectedColor && Array.isArray(product.colorImages[selectedColor]) && product.colorImages[selectedColor].length > 0)
+      ? product.colorImages[selectedColor]
+      : (Array.isArray(product.images) && product.images.length > 0 ? product.images : [FALLBACK_SHOE_IMAGE]);
+  const activeImageSrc = galleryImages[activeImageIndex] || galleryImages[0] || FALLBACK_SHOE_IMAGE;
 
   const handleAddToCart = () => {
     addToCart(product, selectedSize, selectedColor, quantity);
@@ -136,32 +145,59 @@ export default function ProductDetailView({ onOpenSizeGuide }) {
         }}>
           {/* Gallery Col */}
           <div>
-            <div style={{
-              width: '100%',
-              borderRadius: 'var(--radius-lg)',
-              overflow: 'hidden',
-              background: 'rgba(0,0,0,0.2)',
-              border: '1px solid var(--border-light)',
-              marginBottom: '16px',
-              position: 'relative'
-            }}>
+            <div
+              onClick={() => setZoomOpen(true)}
+              title={t('ចុចដើម្បីពង្រីករូបភាព', 'Click to zoom')}
+              style={{
+                width: '100%',
+                borderRadius: 'var(--radius-lg)',
+                overflow: 'hidden',
+                background: 'rgba(0,0,0,0.2)',
+                border: '1px solid var(--border-light)',
+                marginBottom: '16px',
+                position: 'relative',
+                cursor: 'zoom-in'
+              }}
+            >
               <img 
-                src={product.images && product.images[activeImageIndex]} 
+                src={activeImageSrc} 
                 alt={product.name}
+                onError={(e) => {
+                  if (!e.currentTarget.dataset.fallback) {
+                    e.currentTarget.dataset.fallback = '1';
+                    e.currentTarget.src = FALLBACK_SHOE_IMAGE;
+                  }
+                }}
                 style={{
                   width: '100%',
                   height: '420px',
-                  objectFit: (product.images && product.images[activeImageIndex] && product.images[activeImageIndex].endsWith('.png')) ? 'contain' : 'cover',
-                  padding: (product.images && product.images[activeImageIndex] && product.images[activeImageIndex].endsWith('.png')) ? '24px' : '0',
+                  objectFit: activeImageSrc.endsWith('.png') ? 'contain' : 'cover',
+                  padding: activeImageSrc.endsWith('.png') ? '24px' : '0',
                   display: 'block'
                 }}
               />
+              <span style={{
+                position: 'absolute',
+                bottom: '12px',
+                right: '12px',
+                background: 'rgba(0,0,0,0.65)',
+                color: '#fff',
+                padding: '6px 10px',
+                borderRadius: '20px',
+                fontSize: '0.75rem',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                backdropFilter: 'blur(6px)'
+              }}>
+                <ZoomIn size={14} /> {t('ពង្រីករូប', 'Zoom')}
+              </span>
             </div>
 
             {/* Thumbnail selector */}
-            {product.images && product.images.length > 1 && (
-              <div style={{ display: 'flex', gap: '12px' }}>
-                {product.images.map((img, idx) => (
+            {galleryImages.length > 1 && (
+              <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
+                {galleryImages.map((img, idx) => (
                   <button
                     key={idx}
                     onClick={() => setActiveImageIndex(idx)}
@@ -176,9 +212,63 @@ export default function ProductDetailView({ onOpenSizeGuide }) {
                       background: 'none'
                     }}
                   >
-                    <img src={img} alt="Thumbnail" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img
+                      src={img}
+                      alt="Thumbnail"
+                      onError={(e) => { e.currentTarget.src = FALLBACK_SHOE_IMAGE; }}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
                   </button>
                 ))}
+              </div>
+            )}
+
+            {/* Fullscreen Lightbox Zoom Modal */}
+            {zoomOpen && (
+              <div
+                onClick={() => setZoomOpen(false)}
+                style={{
+                  position: 'fixed',
+                  inset: 0,
+                  background: 'rgba(0, 0, 0, 0.92)',
+                  zIndex: 2000,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '24px',
+                  cursor: 'zoom-out'
+                }}
+              >
+                <button
+                  onClick={() => setZoomOpen(false)}
+                  style={{
+                    position: 'absolute',
+                    top: '20px',
+                    right: '20px',
+                    background: 'rgba(255,255,255,0.12)',
+                    border: 'none',
+                    borderRadius: '50%',
+                    width: '42px',
+                    height: '42px',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}
+                >
+                  <X size={22} />
+                </button>
+                <img
+                  src={activeImageSrc}
+                  alt={product.name}
+                  style={{
+                    maxWidth: '92vw',
+                    maxHeight: '88vh',
+                    objectFit: 'contain',
+                    borderRadius: '14px'
+                  }}
+                />
               </div>
             )}
           </div>
@@ -233,7 +323,10 @@ export default function ProductDetailView({ onOpenSizeGuide }) {
                   {product.colors.map(col => (
                     <button
                       key={col}
-                      onClick={() => setSelectedColor(col)}
+                      onClick={() => {
+                        setSelectedColor(col);
+                        setActiveImageIndex(0);
+                      }}
                       style={{
                         padding: '6px 14px',
                         borderRadius: '20px',

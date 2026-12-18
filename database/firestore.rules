@@ -1,0 +1,140 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Shoes-Store / stepup-shoes-store-2bd6b)
+// ===============================================================
+//
+// Access Architecture:
+//   ALL database reads and writes go exclusively through the Node.js
+//   Express backend using the Firebase Admin SDK (`firebase-admin`)
+//   with server-side JWT authentication and admin RBAC.
+//   The Firebase Admin SDK bypasses Firestore Security Rules by design.
+//   Direct client-side Firestore SDK access is disabled; therefore,
+//   EVERY client-side read and write is explicitly denied (`if false`).
+//
+// Collection: users
+// Document ID: usr-* / Auto
+// Fields:
+//   - name: string (required) - User display name
+//   - email: string (required, PII) - User email address
+//   - role: string (required, enum: 'admin' | 'customer') - RBAC role
+//   - passwordHash: string (required, sensitive) - Bcrypt password hash
+//   - createdAt: timestamp (required, immutable) - Account creation time
+//
+// Collection: categories
+// Document ID: slug (e.g., 'sneakers', 'formal')
+// Fields:
+//   - name: string (required) - Category name
+//   - khmerName: string (required) - Khmer category name
+//   - icon: string (optional) - Icon identifier
+//   - description: string (optional) - Category description
+//
+// Collection: brands
+// Document ID: slug (e.g., 'nike', 'adidas')
+// Fields:
+//   - name: string (required) - Brand name
+//   - logo: string (optional) - Brand logo URL/identifier
+//
+// Collection: products
+// Document ID: prod-*
+// Fields:
+//   - name, khmerName, brand, category, material, gender, description, badge: string
+//   - price, originalPrice, discountPercent, rating, reviewCount, stock: number
+//   - isFeatured, isNewArrival: bool
+//   - sizes, colors, images: list
+//   - createdAt: timestamp (immutable)
+//
+// Collection: orders
+// Document ID: STEP-YYYY-xxxx
+// Fields:
+//   - customerName, customerPhone, customerEmail: string (PII)
+//   - shippingAddress: map (PII)
+//   - items, timeline: list
+//   - subtotal, discountAmount, shippingFee, totalAmount: number
+//   - couponCode, paymentMethod, paymentStatus, orderStatus, trackingNumber: string
+//   - telegramNotified: bool
+//   - createdAt: timestamp (immutable)
+//
+// Collection: coupons
+// Document ID: coupon code (e.g., 'STEPUP10')
+// Fields:
+//   - code, discountType, description: string
+//   - discountValue, minSpend: number
+//   - active: bool
+//
+// Collection: reviews
+// Document ID: rev-*
+// Fields:
+//   - productId, customerName, comment, status, date: string
+//   - rating: number
+//   - createdAt: timestamp (immutable)
+//
+// Collection: settings
+// Document ID: 'store'
+// Fields:
+//   - storeName, contactEmail, contactPhone, address, khqrMerchantName: string
+//   - freeShippingThreshold, shippingFeePhnomPenh, shippingFeeProvince: number
+//   - telegramBotToken, telegramChatId: string (sensitive secrets)
+//
+// Collection: telegram_logs
+// Document ID: tg-*
+// Fields:
+//   - orderId, recipient, message, status: string
+//   - timestamp, createdAt: timestamp (immutable)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // User accounts (contains PII & passwordHash) — server-side Admin SDK only
+    match /users/{userId} {
+      allow read, write: if false;
+    }
+
+    // Product categories — server-side Admin SDK only
+    match /categories/{categoryId} {
+      allow read, write: if false;
+    }
+
+    // Product brands — server-side Admin SDK only
+    match /brands/{brandId} {
+      allow read, write: if false;
+    }
+
+    // Product catalog — server-side Admin SDK only
+    match /products/{productId} {
+      allow read, write: if false;
+    }
+
+    // Customer orders (contains PII & payment state) — server-side Admin SDK only
+    match /orders/{orderId} {
+      allow read, write: if false;
+    }
+
+    // Discount coupons — server-side Admin SDK only
+    match /coupons/{couponId} {
+      allow read, write: if false;
+    }
+
+    // Product reviews — server-side Admin SDK only
+    match /reviews/{reviewId} {
+      allow read, write: if false;
+    }
+
+    // Store settings (contains Telegram bot token & secrets) — server-side Admin SDK only
+    match /settings/{settingId} {
+      allow read, write: if false;
+    }
+
+    // Internal Telegram notification logs — server-side Admin SDK only
+    match /telegram_logs/{logId} {
+      allow read, write: if false;
+    }
+
+    // Default deny catch-all for any other collections or subcollections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

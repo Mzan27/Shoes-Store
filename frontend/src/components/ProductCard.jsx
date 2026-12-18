@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useStore } from '../context/StoreContext';
+import { FALLBACK_SHOE_IMAGE } from '../shared/utils/imageOptimizer';
 
 export default function ProductCard({ product }) {
   const { navigateTo, addToCart, toggleWishlist, isProductInWishlist, lang, t } = useStore();
@@ -52,8 +53,14 @@ export default function ProductCard({ product }) {
         background: 'rgba(0,0,0,0.15)'
       }}>
         <img 
-          src={product.images && product.images[0]} 
+          src={(product.images && product.images[0]) || FALLBACK_SHOE_IMAGE} 
           alt={product.name}
+          onError={(e) => {
+            if (!e.currentTarget.dataset.fallback) {
+              e.currentTarget.dataset.fallback = '1';
+              e.currentTarget.src = FALLBACK_SHOE_IMAGE;
+            }
+          }}
           style={{
             position: 'absolute',
             top: 0,
@@ -66,6 +73,7 @@ export default function ProductCard({ product }) {
             transform: isHovered ? 'scale(1.08)' : 'scale(1)'
           }}
           loading="lazy"
+          decoding="async"
         />
 
 

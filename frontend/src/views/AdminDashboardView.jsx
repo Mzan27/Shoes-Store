@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useStore } from '../context/StoreContext';
 import * as api from '../services/api';
 import { CAMBODIAN_PROVINCES } from '../data/cambodiaLocations';
+import ProductImageUploader from '../components/ProductImageUploader';
 import { 
   LayoutDashboard, 
   Package, 
@@ -1532,16 +1533,11 @@ export default function AdminDashboardView() {
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label className="form-label">តំណភ្ជាប់រូបភាព (Image URL)</label>
-                  <input 
-                    type="url" 
-                    required
-                    value={productForm.images[0] || ''} 
-                    onChange={(e) => setProductForm({ ...productForm, images: [e.target.value] })} 
-                    className="form-input" 
-                  />
-                </div>
+                <ProductImageUploader
+                  images={productForm.images}
+                  onChange={(nextImages) => setProductForm({ ...productForm, images: nextImages })}
+                  onNotify={showToast}
+                />
 
                 <div className="form-group">
                   <label className="form-label">ការពិពណ៌នា</label>

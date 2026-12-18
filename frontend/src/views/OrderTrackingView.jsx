@@ -1,6 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useStore } from '../context/StoreContext';
 import * as api from '../services/api';
+import { API_BASE_URL } from '../shared/api/httpClient';
+import { ENDPOINTS } from '../shared/api/endpoints';
 import { 
   Search, 
   Truck, 
@@ -19,17 +21,65 @@ export default function OrderTrackingView() {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [liveConnected, setLiveConnected] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const eventSourceRef = useRef(null);
 
-  const handleTrack = async (e) => {
-    if (e) e.preventDefault();
-    if (!query.trim()) return;
+  const closeStream = () => {
+    if (eventSourceRef.current) {
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
+    }
+    setLiveConnected(false);
+  };
+
+  useEffect(() => {
+    return () => closeStream();
+  }, []);
+
+  const openLiveStream = (rawQuery) => {
+    closeStream();
+    const cleaned = String(rawQuery || '').trim().replace(/#/g, '');
+    if (!cleaned || typeof EventSource === 'undefined') return;
+
+    const streamUrl = `${API_BASE_URL}${ENDPOINTS.ORDER_TRACK_STREAM(cleaned)}`;
+    const es = new EventSource(streamUrl);
+    eventSourceRef.current = es;
+
+    const handlePayload = (event) => {
+      try {
+        const parsed = JSON.parse(event.data);
+        const list = Array.isArray(parsed?.orders) ? parsed.orders : [];
+        if (list.length > 0) {
+          setOrder(list[0]);
+          setError('');
+        }
+        setLastSyncedAt(new Date());
+        setLiveConnected(true);
+      } catch {
+        // ignore parse error
+      }
+    };
+
+    es.onopen = () => setLiveConnected(true);
+    es.addEventListener('snapshot', handlePayload);
+    es.addEventListener('update', handlePayload);
+    es.onerror = () => {
+      setLiveConnected(false);
+    };
+  };
+
+  const runTrack = async (rawQuery) => {
+    const cleaned = String(rawQuery || '').trim().replace(/#/g, '');
+    if (!cleaned) return;
 
     try {
       setLoading(true);
       setError('');
-      const res = await api.trackOrder(query.trim());
+      const res = await api.trackOrder(cleaned);
       if (res.success) {
         setOrder(res.data);
+        setLastSyncedAt(new Date());
       } else {
         setError(res.message || 'រកមិនឃើញការបញ្ជាទិញនេះទេ');
         setOrder(null);
@@ -39,27 +89,18 @@ export default function OrderTrackingView() {
       setOrder(null);
     } finally {
       setLoading(false);
+      openLiveStream(cleaned);
     }
+  };
+
+  const handleTrack = async (e) => {
+    if (e) e.preventDefault();
+    await runTrack(query);
   };
 
   const handleQuickTrack = async (code) => {
     setQuery(code);
-    setLoading(true);
-    setError('');
-    try {
-      const res = await api.trackOrder(code);
-      if (res.success) {
-        setOrder(res.data);
-      } else {
-        setError(res.message || 'រកមិនឃើញការបញ្ជាទិញនេះទេ');
-        setOrder(null);
-      }
-    } catch (err) {
-      setError('មិនមានទិន្នន័យការបញ្ជាទិញនេះទេ');
-      setOrder(null);
-    } finally {
-      setLoading(false);
-    }
+    await runTrack(code);
   };
 
   const statusSteps = ['Confirmed', 'Processing', 'Shipped', 'Delivered'];
@@ -189,9 +230,26 @@ export default function OrderTrackingView() {
 
               <div>
                 <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{t('ស្ថានភាពបច្ចុប្បន្ន', 'Current Status')}</div>
-                <span className="badge badge-success" style={{ fontSize: '0.85rem' }}>
-                  {order.orderStatus || order.status || 'PENDING'}
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span className="badge badge-success" style={{ fontSize: '0.85rem' }}>
+                    {order.orderStatus || order.status || 'PENDING'}
+                  </span>
+                  {liveConnected && (
+                    <span
+                      style={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: '#10b981',
+                        background: 'rgba(16, 185, 129, 0.14)',
+                        border: '1px solid rgba(16, 185, 129, 0.35)',
+                        padding: '2px 8px',
+                        borderRadius: '999px',
+                      }}
+                    >
+                      ● {t('ផ្ទាល់ LIVE', 'LIVE')}{lastSyncedAt ? ` • ${lastSyncedAt.toLocaleTimeString()}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 

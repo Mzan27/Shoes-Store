@@ -68,29 +68,57 @@ export function StoreProvider({ children }) {
 
   // Firebase Auth state
   const [currentUser, setCurrentUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
 
   useEffect(() => {
     const handleHash = () => {
       if (window.location.hash === '#admin' || window.location.pathname === '/admin') {
-        setIsAdminMode(true);
-        setCurrentView('admin');
+        if (currentUser?.isAdmin) {
+          setIsAdminMode(true);
+          setCurrentView('admin');
+        } else {
+          setIsAdminMode(false);
+          setCurrentView('home');
+          window.history.replaceState(null, '', window.location.pathname);
+          setIsAuthModalOpen(true);
+        }
       }
     };
     window.addEventListener('hashchange', handleHash);
     return () => window.removeEventListener('hashchange', handleHash);
-  }, []);
+  }, [currentUser]);
 
   useEffect(() => {
     const unsubscribe = subscribeToAuth((user) => {
       setCurrentUser(user);
+      setAuthReady(true);
     });
     return () => unsubscribe();
   }, []);
 
+  useEffect(() => {
+    if (!authReady) return;
+    if ((isAdminMode || currentView === 'admin') && !currentUser?.isAdmin) {
+      setIsAdminMode(false);
+      setCurrentView('home');
+      if (typeof window !== 'undefined' && (window.location.hash === '#admin' || window.location.pathname === '/admin')) {
+        window.history.replaceState(null, '', '/');
+      }
+      setIsAuthModalOpen(true);
+    }
+  }, [authReady, currentUser, isAdminMode, currentView]);
+
   const handleLogout = async () => {
     await logoutUser();
-    showToast('បានចាកចេញពីគណនី (Logged out successfully)', 'info');
+    if (isAdminMode || currentView === 'admin') {
+      setIsAdminMode(false);
+      setCurrentView('home');
+      if (typeof window !== 'undefined' && window.location.hash === '#admin') {
+        window.history.pushState(null, '', window.location.pathname);
+      }
+    }
+    showToast(t('បានចាកចេញពីគណនីរួចរាល់', 'Logged out successfully'), 'info');
   };
 
   useEffect(() => {
@@ -194,12 +222,12 @@ export function StoreProvider({ children }) {
   // Discount calculation
   let discountAmount = 0;
   if (appliedCoupon) {
-    if (appliedCoupon.type === 'percentage') {
-      discountAmount = (cartSubtotal * (Number(appliedCoupon.discount) || 0)) / 100;
-    } else if (appliedCoupon.type === 'fixed') {
-      discountAmount = Math.min(cartSubtotal, Number(appliedCoupon.discount) || 0);
-    } else if (appliedCoupon.type === 'shipping') {
+    if (appliedCoupon.type === 'shipping') {
       discountAmount = shippingFee;
+    } else if (appliedCoupon.discountAmount !== undefined) {
+      discountAmount = Math.min(cartSubtotal, Number(appliedCoupon.discountAmount) || 0);
+    } else {
+      discountAmount = Math.min(cartSubtotal, Number(appliedCoupon.discount) || 0);
     }
   }
 
@@ -225,7 +253,13 @@ export function StoreProvider({ children }) {
   };
 
   // Navigate helper
-  const navigateTo = (view, productId = null) => {
+  const navigateTo = (view, productId = null, authUserOverride = null) => {
+    const activeUser = authUserOverride || currentUser;
+    if (view === 'admin' && !activeUser?.isAdmin) {
+      setIsAuthModalOpen(true);
+      showToast('សូមចូលគណនី Admin ជាមុនសិន (Admin login required)', 'error');
+      return;
+    }
     setCurrentView(view);
     if (view === 'admin') {
       setIsAdminMode(true);

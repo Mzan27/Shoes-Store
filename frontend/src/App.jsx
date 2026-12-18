@@ -18,7 +18,7 @@ import AboutContactView from './views/AboutContactView';
 import AdminDashboardView from './views/AdminDashboardView';
 
 function StoreApp() {
-  const { currentView, isAdminMode, toast, isAuthModalOpen, setIsAuthModalOpen, showToast } = useStore();
+  const { currentView, isAdminMode, currentUser, toast, isAuthModalOpen, setIsAuthModalOpen, showToast, navigateTo } = useStore();
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 
   return (
@@ -28,7 +28,7 @@ function StoreApp() {
 
       {/* Main Content Area */}
       <main style={{ flex: 1 }}>
-        {isAdminMode || currentView === 'admin' ? (
+        {(isAdminMode || currentView === 'admin') && currentUser?.isAdmin ? (
           <AdminDashboardView />
         ) : (
           <>
@@ -59,7 +59,11 @@ function StoreApp() {
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
         onAuthSuccess={(user, type) => {
-          showToast(`ស្វាគមន៍ ${user.displayName || user.email}!`);
+          const label = user?.name || user?.displayName || user?.email || '';
+          showToast(type === 'registered' ? `ចុះឈ្មោះជោគជ័យ! ស្វាគមន៍ ${label}` : `ស្វាគមន៍ ${label}!`);
+          if (user?.isAdmin) {
+            navigateTo('admin', null, user);
+          }
         }}
       />
 
