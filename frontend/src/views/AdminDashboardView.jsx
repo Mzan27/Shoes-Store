@@ -1038,6 +1038,8 @@ export default function AdminDashboardView() {
               <label className="form-label">អ៊ីមែលអ្នកគ្រប់គ្រង (Admin / Telegram Manager)</label>
               <input 
                 type="email" 
+                name="store_contact_email"
+                autoComplete="off"
                 value={storeSettings.contactEmail || ''} 
                 onChange={(e) => setStoreSettings({ ...storeSettings, contactEmail: e.target.value })}
                 className="form-input" 
@@ -1048,6 +1050,8 @@ export default function AdminDashboardView() {
               <label className="form-label">លេខទូរស័ព្ទហាង</label>
               <input 
                 type="text" 
+                name="store_contact_phone"
+                autoComplete="off"
                 value={storeSettings.contactPhone || ''} 
                 onChange={(e) => setStoreSettings({ ...storeSettings, contactPhone: e.target.value })}
                 className="form-input" 
@@ -1058,6 +1062,8 @@ export default function AdminDashboardView() {
               <label className="form-label">Telegram Bot Token (ពី @BotFather សម្រាប់បាញ់សារ Notification)</label>
               <input 
                 type="password" 
+                name="telegram_bot_token"
+                autoComplete="new-password"
                 placeholder="ឧ. 7123456789:AAHxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
                 value={storeSettings.telegramBotToken || ''} 
                 onChange={(e) => setStoreSettings({ ...storeSettings, telegramBotToken: e.target.value })}
@@ -1069,6 +1075,8 @@ export default function AdminDashboardView() {
               <label className="form-label">Telegram Chat ID (គណនីផ្ទាល់ខ្លួន ឬ Group ID របស់ម្ចាស់ហាង)</label>
               <input 
                 type="text" 
+                name="telegram_chat_id"
+                autoComplete="off"
                 placeholder="ឧ. 123456789 ឬ -1001234567890"
                 value={storeSettings.telegramChatId || ''} 
                 onChange={(e) => setStoreSettings({ ...storeSettings, telegramChatId: e.target.value })}

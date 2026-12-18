@@ -7,10 +7,11 @@ const OFFLINE_TELEGRAM_KEY = 'stepup_offline_telegram_logs';
 
 const DEFAULT_OFFLINE_SETTINGS = {
   storeName: 'StepUp Shoes Store',
-  adminEmail: 'chhoyyeanseou5@gmail.com',
-  phone: '+855 12 345 678',
+  contactEmail: 'chhoyyeanseou5@gmail.com',
+  contactPhone: '+855 12 345 678',
   telegramBotToken: '',
   telegramChatId: '',
+  returnPolicyDays: 7,
 };
 
 function getOfflineSettings() {
@@ -129,19 +130,50 @@ export async function clearTelegramLogs() {
 export async function sendTestTelegram(overrideSettings = null) {
   const res = await httpClient.post(ENDPOINTS.ADMIN_TELEGRAM_TEST, overrideSettings || {});
   if (res.networkError) {
+    const saved = getOfflineSettings();
+    const botToken = String(overrideSettings?.telegramBotToken || saved.telegramBotToken || '').trim();
+    const chatId = String(overrideSettings?.telegramChatId || saved.telegramChatId || '').trim();
     const logs = getOfflineTelegramLogs();
-    const entry = {
-      id: `tg-${Date.now()}`,
-      status: 'demo',
-      message: 'Test alert (Vercel static demo mode — connect Backend to send live Telegram)',
-      createdAt: new Date().toISOString(),
-    };
-    try {
-      localStorage.setItem(OFFLINE_TELEGRAM_KEY, JSON.stringify([entry, ...logs]));
-    } catch {
-      // ignore
+
+    if (botToken && chatId) {
+      try {
+        const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            chat_id: chatId,
+            text: `✅ <b>StepUp Shoes Store</b>\nការភ្ជាប់ Telegram Notification ជោគជ័យ!`,
+            parse_mode: 'HTML',
+          }),
+        });
+        const tgData = await tgRes.json().catch(() => ({}));
+        if (!tgRes.ok || !tgData.ok) {
+          return {
+            success: false,
+            message: tgData.description || 'Telegram Bot Token ឬ Chat ID មិនត្រឹមត្រូវ',
+          };
+        }
+        const entry = {
+          id: `tg-${Date.now()}`,
+          status: 'sent',
+          message: 'Test alert sent directly to Telegram',
+          createdAt: new Date().toISOString(),
+        };
+        try {
+          localStorage.setItem(OFFLINE_TELEGRAM_KEY, JSON.stringify([entry, ...logs]));
+        } catch {
+          // ignore
+        }
+        return { success: true, data: entry, offlineFallback: true };
+      } catch (err) {
+        return { success: false, message: err?.message || 'មិនអាចផ្ញើសារទៅ Telegram បានទេ' };
+      }
     }
-    return { success: true, data: entry, offlineFallback: true };
+
+    return {
+      success: false,
+      message: 'សូមបញ្ចូល Telegram Bot Token និង Telegram Chat ID ជាមុនសិន',
+    };
   }
   return res;
 }
