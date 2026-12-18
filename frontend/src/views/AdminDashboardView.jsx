@@ -1109,6 +1109,29 @@ export default function AdminDashboardView() {
                 <button
                   type="button"
                   onClick={async () => {
+                    const detected = await api.detectTelegramChatId(storeSettings.telegramBotToken);
+                    if (detected.success && detected.chatId) {
+                      const updated = { ...storeSettings, telegramChatId: detected.chatId };
+                      setStoreSettings(updated);
+                      await api.updateStoreSettings(updated);
+                      showToast(
+                        t(
+                          `រកឃើញ Chat ID: ${detected.chatId} (${detected.chatTitle})`,
+                          `Detected Chat ID: ${detected.chatId}`
+                        )
+                      );
+                    } else {
+                      showToast(detected.message || 'Could not detect Chat ID', 'error');
+                    }
+                  }}
+                  className="btn btn-secondary btn-sm"
+                  style={{ borderColor: 'rgba(16, 185, 129, 0.4)', color: '#34d399' }}
+                >
+                  <RefreshCw size={14} /> {t('ទាញយក Chat ID ស្វ័យប្រវត្តិ', 'Auto-Detect Chat ID')}
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
                     const updated = { ...storeSettings, telegramChatId: '' };
                     setStoreSettings(updated);
                     await api.updateStoreSettings(updated);

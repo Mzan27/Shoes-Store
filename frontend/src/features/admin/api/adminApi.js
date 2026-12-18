@@ -9,8 +9,8 @@ const DEFAULT_OFFLINE_SETTINGS = {
   storeName: 'StepUp Shoes Store',
   contactEmail: 'chhoyyeanseou5@gmail.com',
   contactPhone: '+855 12 345 678',
-  telegramBotToken: '',
-  telegramChatId: '',
+  telegramBotToken: String(import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '').trim(),
+  telegramChatId: String(import.meta.env.VITE_TELEGRAM_CHAT_ID || '').trim(),
   returnPolicyDays: 7,
 };
 
@@ -127,30 +127,75 @@ export async function clearTelegramLogs() {
   return res;
 }
 
+export async function detectTelegramChatId(overrideToken = '') {
+  const saved = getOfflineSettings();
+  const botToken = String(overrideToken || saved.telegramBotToken || '').trim();
+  if (!botToken) {
+    return { success: false, message: 'សូមបញ្ចូល Telegram Bot Token ជាមុនសិន' };
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/getUpdates`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      return { success: false, message: data.description || 'Telegram Bot Token មិនត្រឹមត្រូវ' };
+    }
+    const updates = Array.isArray(data.result) ? data.result : [];
+    for (let i = updates.length - 1; i >= 0; i -= 1) {
+      const u = updates[i];
+      const chat = u?.message?.chat || u?.edited_message?.chat || u?.my_chat_member?.chat || u?.channel_post?.chat;
+      if (chat?.id) {
+        const chatId = String(chat.id);
+        const next = { ...saved, telegramBotToken: botToken, telegramChatId: chatId };
+        try {
+          localStorage.setItem(OFFLINE_SETTINGS_KEY, JSON.stringify(next));
+        } catch {
+          // ignore
+        }
+        return {
+          success: true,
+          chatId,
+          chatTitle: chat.title || [chat.first_name, chat.last_name].filter(Boolean).join(' ') || chat.username || chatId,
+        };
+      }
+    }
+    return {
+      success: false,
+      message: 'រកមិនឃើញ Chat ID ទេ — សូមបើក Telegram Bot របស់អ្នក ហើយចុច /start ឬផ្ញើសារ "hi" ទៅ Bot ជាមុនសិន រួចចុចម្តងទៀត!',
+    };
+  } catch (err) {
+    return { success: false, message: err?.message || 'មិនអាចភ្ជាប់ទៅ Telegram API បានទេ' };
+  }
+}
+
 export async function sendTestTelegram(overrideSettings = null) {
   const res = await httpClient.post(ENDPOINTS.ADMIN_TELEGRAM_TEST, overrideSettings || {});
   if (res.networkError) {
     const saved = getOfflineSettings();
     const botToken = String(overrideSettings?.telegramBotToken || saved.telegramBotToken || '').trim();
-    const chatId = String(overrideSettings?.telegramChatId || saved.telegramChatId || '').trim();
+    let chatId = String(overrideSettings?.telegramChatId || saved.telegramChatId || '').trim();
     const logs = getOfflineTelegramLogs();
 
-    if (botToken && chatId) {
-      if (botToken.split(':')[0] === chatId) {
+    if (botToken && (!chatId || botToken.split(':')[0] === chatId)) {
+      const detected = await detectTelegramChatId(botToken);
+      if (detected.success && detected.chatId) {
+        chatId = detected.chatId;
+      } else {
         return {
           success: false,
           delivered: false,
-          message:
-            'Chat ID មិនអាចដូច Bot ID បានទេ — សូមផ្ញើសារទៅ @userinfobot លើ Telegram ដើម្បីយក Chat ID ផ្ទាល់ខ្លួនរបស់អ្នក ហើយចុច /start លើ Bot ជាមុនសិន',
+          message: detected.message,
         };
       }
+    }
+
+    if (botToken && chatId) {
       try {
         const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             chat_id: chatId,
-            text: `✅ <b>StepUp Shoes Store</b>\nការភ្ជាប់ Telegram Notification ជោគជ័យ!`,
+            text: `✅ <b>StepUp Shoes Store</b>\nការភ្ជាប់ Telegram Notification ជោគជ័យ! (Chat ID: <code>${chatId}</code>)`,
             parse_mode: 'HTML',
           }),
         });
@@ -165,7 +210,7 @@ export async function sendTestTelegram(overrideSettings = null) {
         const entry = {
           id: `tg-${Date.now()}`,
           status: 'sent',
-          message: 'Test alert sent directly to Telegram',
+          message: `Test alert sent to Chat ID ${chatId}`,
           createdAt: new Date().toISOString(),
         };
         try {
@@ -173,7 +218,7 @@ export async function sendTestTelegram(overrideSettings = null) {
         } catch {
           // ignore
         }
-        return { success: true, delivered: true, data: entry, offlineFallback: true };
+        return { success: true, delivered: true, chatId, data: entry, offlineFallback: true };
       } catch (err) {
         return { success: false, delivered: false, message: err?.message || 'មិនអាចផ្ញើសារទៅ Telegram បានទេ' };
       }

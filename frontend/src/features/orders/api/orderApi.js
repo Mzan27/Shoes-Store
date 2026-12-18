@@ -28,9 +28,35 @@ async function sendOfflineTelegramOrderAlert(order) {
   try {
     const rawSettings = localStorage.getItem('stepup_offline_settings');
     const settings = rawSettings ? JSON.parse(rawSettings) : {};
-    const botToken = String(settings.telegramBotToken || '').trim();
-    const chatId = String(settings.telegramChatId || '').trim();
-    if (!botToken || !chatId || botToken.split(':')[0] === chatId) {
+    const botToken = String(settings.telegramBotToken || import.meta.env.VITE_TELEGRAM_BOT_TOKEN || '').trim();
+    let chatId = String(settings.telegramChatId || import.meta.env.VITE_TELEGRAM_CHAT_ID || '').trim();
+    if (!botToken) {
+      return { sent: false };
+    }
+
+    if (!chatId || botToken.split(':')[0] === chatId) {
+      try {
+        const updRes = await fetch(`https://api.telegram.org/bot${botToken}/getUpdates`);
+        const updData = await updRes.json().catch(() => ({}));
+        const updates = Array.isArray(updData?.result) ? updData.result : [];
+        for (let i = updates.length - 1; i >= 0; i -= 1) {
+          const u = updates[i];
+          const chat = u?.message?.chat || u?.edited_message?.chat || u?.my_chat_member?.chat || u?.channel_post?.chat;
+          if (chat?.id) {
+            chatId = String(chat.id);
+            localStorage.setItem(
+              'stepup_offline_settings',
+              JSON.stringify({ ...settings, telegramBotToken: botToken, telegramChatId: chatId })
+            );
+            break;
+          }
+        }
+      } catch {
+        // ignore auto-detect failure
+      }
+    }
+
+    if (!chatId || botToken.split(':')[0] === chatId) {
       return { sent: false };
     }
 
