@@ -17,6 +17,7 @@ import { uploadAdminRouter, UPLOADS_DIR } from './modules/upload/upload.routes.j
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   // Security & Core Middleware
   app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
