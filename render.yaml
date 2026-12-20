@@ -19,7 +19,7 @@ services:
       - key: ADMIN_EMAILS
         value: admin@stepupshoes.com,chhoyyeanseou5@gmail.com,adminstepupshoes@gmail.com
       - key: CORS_ALLOWED_ORIGINS
-        sync: false
+        value: https://shoes-store-silk.vercel.app,http://localhost:5173
       - key: FIREBASE_CLIENT_EMAIL
         sync: false
       - key: FIREBASE_PRIVATE_KEY
@@ -30,3 +30,4 @@ services:
         sync: false
       - key: TELEGRAM_CHAT_ID
         sync: false
+
