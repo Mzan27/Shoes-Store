@@ -7,7 +7,7 @@
       "destination": "/api/index.mjs"
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
