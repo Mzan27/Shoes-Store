@@ -1,0 +1,18 @@
+{
+  "name": "shoes-store-ecommerce",
+  "version": "2.0.0",
+  "description": "Shoes Store E-Commerce (React Frontend -> Node.js Express Backend -> Firebase Cloud Firestore)",
+  "scripts": {
+    "start": "node run-all.js",
+    "dev": "node run-all.js",
+    "backend": "cd backend && npm run dev",
+    "frontend": "cd frontend && npm run dev",
+    "test": "cd backend && npm test",
+    "build": "cd frontend && npm install && npm run build",
+    "lint": "cd frontend && npm run lint",
+    "db:deploy-rules": "firebase deploy --only firestore"
+  },
+  "keywords": ["shoes", "ecommerce", "nodejs", "express", "firebase", "firestore", "react", "khqr", "cambodia"],
+  "author": "chhoyyeanseou5@gmail.com",
+  "license": "ISC"
+}
