@@ -513,7 +513,7 @@ export default function CheckoutView() {
                     {/* Header */}
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        <span style={{ fontSize: '1.4rem' }}>🇰🇭</span>
+                        <QrCode size={20} color="#38bdf8" />
                         <span style={{ fontWeight: 800, fontSize: '1.1rem', letterSpacing: '1px' }}>ABA' KHQR • BAKONG</span>
                       </div>
                       <span className="badge" style={{ background: 'rgba(0, 163, 224, 0.3)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.4)' }}>

@@ -1,4 +1,12 @@
 import React, { useEffect, useState } from 'react';
+import {
+  Footprints,
+  Ruler,
+  ChevronLeft,
+  ChevronRight,
+  Flame,
+  Sparkles,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import * as api from '../services/api';
 import ProductCard from '../components/ProductCard';
@@ -101,14 +109,20 @@ export default function HomeView({ onOpenSizeGuide }) {
                 onClick={() => { setSelectedCategory('all'); navigateTo('shop'); }}
                 className="btn btn-primary btn-lg"
               >
-                <span>👟 {t('ទស្សនាស្បែកជើងទាំងអស់', 'Shop All Shoes')}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <Footprints size={18} />
+                  {t('ទស្សនាស្បែកជើងទាំងអស់', 'Shop All Shoes')}
+                </span>
               </button>
 
               <button
                 onClick={onOpenSizeGuide}
                 className="btn btn-secondary btn-lg"
               >
-                <span>📏 {t('តារាងវាស់ទំហំ', 'Size Guide')}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                  <Ruler size={18} />
+                  {t('តារាងវាស់ទំហំ', 'Size Guide')}
+                </span>
               </button>
             </div>
 
@@ -225,10 +239,14 @@ export default function HomeView({ onOpenSizeGuide }) {
                   borderRadius: '16px',
                   cursor: 'pointer',
                   fontSize: '0.8rem',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px'
                 }}
               >
-                ⬅️ {t('ថយក្រោយ', 'Prev')}
+                <ChevronLeft size={15} />
+                {t('ថយក្រោយ', 'Prev')}
               </button>
 
               <div style={{ display: 'flex', gap: '6px' }}>
@@ -262,10 +280,14 @@ export default function HomeView({ onOpenSizeGuide }) {
                   borderRadius: '16px',
                   cursor: 'pointer',
                   fontSize: '0.8rem',
-                  fontWeight: 700
+                  fontWeight: 700,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px'
                 }}
               >
-                {t('បន្ទាប់', 'Next')} ➡️
+                {t('បន្ទាប់', 'Next')}
+                <ChevronRight size={15} />
               </button>
             </div>
           </div>
@@ -287,8 +309,9 @@ export default function HomeView({ onOpenSizeGuide }) {
           gap: '16px'
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)' }}>
-              🔥 {t('ប្រូម៉ូសិនពិសេស៖ ទទួលបានការបញ្ចុះតម្លៃបន្ថែមភ្លាមៗ!', 'Special Offers: Get Instant Extra Discounts!')}
+            <span style={{ fontWeight: 700, fontSize: '0.95rem', color: 'var(--text-primary)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <Flame size={16} color="var(--accent-primary)" />
+              {t('ប្រូម៉ូសិនពិសេស៖ ទទួលបានការបញ្ចុះតម្លៃបន្ថែមភ្លាមៗ!', 'Special Offers: Get Instant Extra Discounts!')}
             </span>
           </div>
 
@@ -340,7 +363,8 @@ export default function HomeView({ onOpenSizeGuide }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px' }}>
             <div>
               <div className="badge badge-hot" style={{ marginBottom: '8px' }}>
-                🔥 {t('បណ្តុំស្បែកជើងពេញនិយម', 'Bestseller Collections')}
+                <Flame size={14} />
+                <span>{t('បណ្តុំស្បែកជើងពេញនិយម', 'Bestseller Collections')}</span>
               </div>
               <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>
                 {t('ស្បែកជើងពេញនិយម', 'Featured Shoes')}
@@ -367,7 +391,10 @@ export default function HomeView({ onOpenSizeGuide }) {
         <div className="container">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '32px' }}>
             <div>
-              <div className="badge badge-new" style={{ marginBottom: '8px' }}>✨ {t('ទំនិញមកដល់ថ្មី ២០២៦', 'New Arrivals 2026')}</div>
+              <div className="badge badge-new" style={{ marginBottom: '8px' }}>
+                <Sparkles size={14} />
+                <span>{t('ទំនិញមកដល់ថ្មី ២០២៦', 'New Arrivals 2026')}</span>
+              </div>
               <h2 style={{ fontSize: '1.8rem', fontWeight: 800 }}>
                 {t('ស្បែកជើងមកដល់ថ្មី', 'New Shoe Arrivals')}
               </h2>

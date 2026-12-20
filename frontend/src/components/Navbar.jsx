@@ -1,4 +1,16 @@
 import React, { useState } from 'react';
+import {
+  Footprints,
+  Search,
+  Globe,
+  Heart,
+  ShoppingCart,
+  Sun,
+  Moon,
+  User,
+  Store,
+  Settings,
+} from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export default function Navbar({ onOpenSizeGuide }) {
@@ -73,7 +85,7 @@ export default function Navbar({ onOpenSizeGuide }) {
               boxShadow: '0 4px 12px rgba(255, 87, 34, 0.3)',
               flexShrink: 0
             }}>
-              <span style={{ fontSize: '1.35rem', lineHeight: 1 }}>👟</span>
+              <Footprints size={20} strokeWidth={2.2} color="#ffffff" />
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', lineHeight: 1.1 }}>
@@ -131,24 +143,35 @@ export default function Navbar({ onOpenSizeGuide }) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
             {/* Search Input (Desktop) */}
             <form onSubmit={handleSearchSubmit} className="nav-search-desktop" style={{ position: 'relative' }}>
+              <Search
+                size={14}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
               <input 
                 type="text"
-                placeholder={t('🔍 ស្វែងរកស្បែកជើង...', '🔍 Search shoes...')}
+                placeholder={t('ស្វែងរកស្បែកជើង...', 'Search shoes...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
-                  padding: '7px 14px',
+                  padding: '7px 14px 7px 32px',
                   borderRadius: '20px',
                   background: 'rgba(255, 255, 255, 0.05)',
                   border: '1px solid var(--border-light)',
                   color: 'var(--text-primary)',
                   fontSize: '0.82rem',
-                  width: '140px',
+                  width: '150px',
                   transition: 'all 0.25s ease',
                   outline: 'none'
                 }}
-                onFocus={(e) => { e.target.style.width = '180px'; e.target.style.borderColor = 'var(--accent-primary)'; }}
-                onBlur={(e) => { e.target.style.width = '140px'; e.target.style.borderColor = 'var(--border-light)'; }}
+                onFocus={(e) => { e.target.style.width = '190px'; e.target.style.borderColor = 'var(--accent-primary)'; }}
+                onBlur={(e) => { e.target.style.width = '150px'; e.target.style.borderColor = 'var(--border-light)'; }}
               />
             </form>
 
@@ -189,7 +212,8 @@ export default function Navbar({ onOpenSizeGuide }) {
                   boxShadow: lang === 'km' ? '0 2px 6px rgba(255, 87, 34, 0.3)' : 'none'
                 }}
               >
-                🇰🇭 ខ្មែរ
+                <Globe size={13} style={{ marginRight: '5px' }} />
+                ខ្មែរ
               </button>
               <button
                 type="button"
@@ -213,7 +237,8 @@ export default function Navbar({ onOpenSizeGuide }) {
                   boxShadow: lang === 'en' ? '0 2px 6px rgba(255, 87, 34, 0.3)' : 'none'
                 }}
               >
-                🇬🇧 English
+                <Globe size={13} style={{ marginRight: '5px' }} />
+                English
               </button>
             </div>
 
@@ -223,6 +248,7 @@ export default function Navbar({ onOpenSizeGuide }) {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
+                gap: '5px',
                 padding: '5px 12px',
                 borderRadius: '16px',
                 background: wishlist.length > 0 ? 'rgba(255, 94, 54, 0.15)' : 'rgba(255, 255, 255, 0.05)',
@@ -234,7 +260,8 @@ export default function Navbar({ onOpenSizeGuide }) {
                 whiteSpace: 'nowrap'
               }}
             >
-              ❤️ {t('ចូលចិត្ត', 'Wishlist')}{wishlist.length > 0 ? ` (${wishlist.length})` : ''}
+              <Heart size={14} fill={wishlist.length > 0 ? 'currentColor' : 'none'} />
+              <span>{t('ចូលចិត្ត', 'Wishlist')}{wishlist.length > 0 ? ` (${wishlist.length})` : ''}</span>
             </button>
 
             {/* Cart Button (Text Pill) */}
@@ -243,6 +270,7 @@ export default function Navbar({ onOpenSizeGuide }) {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
+                gap: '5px',
                 padding: '5px 14px',
                 borderRadius: '16px',
                 background: cartItemsCount > 0 ? 'var(--accent-primary)' : 'rgba(255, 255, 255, 0.05)',
@@ -254,7 +282,8 @@ export default function Navbar({ onOpenSizeGuide }) {
                 whiteSpace: 'nowrap'
               }}
             >
-              🛒 {t('កន្ត្រក', 'Cart')}{cartItemsCount > 0 ? ` (${cartItemsCount})` : ''}
+              <ShoppingCart size={14} />
+              <span>{t('កន្ត្រក', 'Cart')}{cartItemsCount > 0 ? ` (${cartItemsCount})` : ''}</span>
             </button>
 
             {/* Theme Toggle Button (Text Pill) */}
@@ -263,6 +292,7 @@ export default function Navbar({ onOpenSizeGuide }) {
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
+                gap: '5px',
                 padding: '5px 10px',
                 borderRadius: '16px',
                 background: 'rgba(255, 255, 255, 0.05)',
@@ -274,7 +304,8 @@ export default function Navbar({ onOpenSizeGuide }) {
                 whiteSpace: 'nowrap'
               }}
             >
-              {theme === 'dark' ? t('☀️ ពន្លឺ', '☀️ Light') : t('🌙 ងងឹត', '🌙 Dark')}
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              <span>{theme === 'dark' ? t('ពន្លឺ', 'Light') : t('ងងឹត', 'Dark')}</span>
             </button>
 
             {/* User Account / Sign In */}
@@ -353,7 +384,10 @@ export default function Navbar({ onOpenSizeGuide }) {
                   flexShrink: 0
                 }}
               >
-                <span>👤 {t('ចូលគណនី', 'Sign In')}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  <User size={14} />
+                  {t('ចូលគណនី', 'Sign In')}
+                </span>
               </button>
             )}
 
@@ -382,7 +416,10 @@ export default function Navbar({ onOpenSizeGuide }) {
                   flexShrink: 0
                 }}
               >
-                <span>{(isAdminMode || currentView === 'admin') ? t('🏪 ហាង', '🏪 Store') : '⚙️ Admin'}</span>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                  {(isAdminMode || currentView === 'admin') ? <Store size={14} /> : <Settings size={14} />}
+                  {(isAdminMode || currentView === 'admin') ? t('ហាង', 'Store') : 'Admin'}
+                </span>
               </button>
             )}
 
@@ -478,15 +515,26 @@ export default function Navbar({ onOpenSizeGuide }) {
             </div>
 
             {/* Search inside Mobile Menu */}
-            <form onSubmit={handleSearchSubmit} style={{ width: '100%' }}>
+            <form onSubmit={handleSearchSubmit} style={{ width: '100%', position: 'relative' }}>
+              <Search
+                size={16}
+                style={{
+                  position: 'absolute',
+                  left: '12px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
               <input 
                 type="text"
-                placeholder={t('🔍 ស្វែងរកស្បែកជើង...', '🔍 Search shoes...')}
+                placeholder={t('ស្វែងរកស្បែកជើង...', 'Search shoes...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
                   width: '100%',
-                  padding: '10px 14px',
+                  padding: '10px 14px 10px 36px',
                   borderRadius: '12px',
                   background: 'rgba(255, 255, 255, 0.06)',
                   border: '1px solid var(--border-light)',

@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Heart, ShoppingCart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 import { FALLBACK_SHOE_IMAGE } from '../shared/utils/imageOptimizer';
 
@@ -84,7 +85,7 @@ export default function ProductCard({ product }) {
             position: 'absolute',
             top: '10px',
             right: '10px',
-            padding: '3px 8px',
+            padding: '4px 9px',
             borderRadius: '12px',
             background: isFavorite ? 'rgba(255, 94, 54, 0.95)' : 'rgba(17, 23, 38, 0.8)',
             border: 'none',
@@ -92,11 +93,15 @@ export default function ProductCard({ product }) {
             cursor: 'pointer',
             fontSize: '0.72rem',
             fontWeight: 700,
-            zIndex: 2
+            zIndex: 2,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px'
           }}
           title={isFavorite ? 'Remove from Wishlist' : 'Add to Wishlist'}
         >
-          {isFavorite ? t('❤️ រក្សាទុក', '❤️ Saved') : t('🤍 ចូលចិត្ត', '🤍 Save')}
+          <Heart size={12} fill={isFavorite ? 'currentColor' : 'none'} />
+          <span>{isFavorite ? t('រក្សាទុក', 'Saved') : t('ចូលចិត្ត', 'Save')}</span>
         </button>
 
         {/* Quick View overlay indicator */}
@@ -210,7 +215,10 @@ export default function ProductCard({ product }) {
               style={{ padding: '8px 14px' }}
               title="Add to cart"
             >
-              <span>🛒 {t('ទិញ', 'Buy')}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <ShoppingCart size={14} />
+                {t('ទិញ', 'Buy')}
+              </span>
             </button>
           </div>
         </div>

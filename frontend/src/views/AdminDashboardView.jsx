@@ -978,8 +978,9 @@ export default function AdminDashboardView() {
                   fontSize: '0.88rem'
                 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', marginBottom: '6px', flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 700, color: accentColor }}>
-                      {isDelivered ? '✅ ' : '⚠️ '}{log.status}
+                    <span style={{ fontWeight: 700, color: accentColor, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      {isDelivered ? <Check size={14} /> : <AlertTriangle size={14} />}
+                      {log.status}
                     </span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -1082,8 +1083,9 @@ export default function AdminDashboardView() {
                 onChange={(e) => setStoreSettings({ ...storeSettings, telegramChatId: e.target.value })}
                 className="form-input" 
               />
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5 }}>
-                💡 វិធីយក: បង្កើត Bot ជាមួយ <b>@BotFather</b> ដើម្បីយក Bot Token និងផ្ញើសារទៅ <b>@userinfobot</b> ដើម្បីយក Chat ID (រួចចុច <b>/start</b> លើ Bot របស់អ្នកជាមុនសិន)។
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '6px', lineHeight: 1.5, display: 'flex', alignItems: 'flex-start', gap: '6px' }}>
+                <ShieldCheck size={14} style={{ flexShrink: 0, marginTop: '2px', color: 'var(--accent-primary)' }} />
+                <span>វិធីយក: បង្កើត Bot ជាមួយ <b>@BotFather</b> ដើម្បីយក Bot Token និងផ្ញើសារទៅ <b>@userinfobot</b> ដើម្បីយក Chat ID (រួចចុច <b>/start</b> លើ Bot របស់អ្នកជាមុនសិន)។</span>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '10px' }}>
                 <button

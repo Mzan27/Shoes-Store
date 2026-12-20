@@ -1,4 +1,5 @@
 import React from 'react';
+import { Footprints } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
 
 export default function Footer({ onOpenSizeGuide }) {
@@ -71,7 +72,7 @@ export default function Footer({ onOpenSizeGuide }) {
               justifyContent: 'center',
               color: '#ffffff'
             }}>
-              <span style={{ fontSize: '1.3rem', lineHeight: 1 }}>👟</span>
+              <Footprints size={20} strokeWidth={2.2} />
             </div>
             <span style={{ fontSize: '1.4rem', fontWeight: 800 }}>STEP<span style={{ color: 'var(--accent-primary)' }}>UP</span></span>
           </div>
