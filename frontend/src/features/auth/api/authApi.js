@@ -9,41 +9,6 @@ import { ENDPOINTS } from '../../../shared/api/endpoints';
 const authListeners = new Set();
 let googleScriptPromise = null;
 
-const ADMIN_EMAIL_SET = new Set(
-  String(import.meta.env.VITE_ADMIN_EMAILS || 'admin@stepupshoes.com,chhoyyeanseou5@gmail.com')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean)
-);
-
-const SETUP_ACCOUNTS = {
-  customer: {
-    id: 'usr-customer',
-    name: 'Demo Customer',
-    displayName: 'Demo Customer',
-    email: 'customer@stepupshoes.com',
-    password: 'customer123',
-    role: 'customer',
-    isAdmin: false,
-  },
-  admin: {
-    id: 'usr-admin',
-    name: 'Admin StepUp',
-    displayName: 'Admin StepUp',
-    email: 'admin@stepupshoes.com',
-    password: 'admin123456',
-    role: 'admin',
-    isAdmin: true,
-  },
-};
-
-function createLocalSession(user) {
-  const token = `local-${user.role || 'customer'}-${Date.now()}`;
-  setAuthToken(token);
-  persistUser(user);
-  return { success: true, user, token, offlineFallback: true };
-}
-
 function readStoredUser() {
   try {
     const raw = localStorage.getItem(AUTH_USER_KEY);
@@ -121,25 +86,10 @@ export async function loginWithEmail(email, password) {
     return { success: true, user: res.data.user, token: res.data.token };
   }
 
-  if (res.networkError) {
-    const matched = Object.values(SETUP_ACCOUNTS).find(
-      (acc) => acc.email === cleanEmail && acc.password === password
-    );
-    if (matched) {
-      const { password: _pw, ...safeUser } = matched;
-      return createLocalSession(safeUser);
-    }
-  }
-
   return {
     success: false,
     message: formatApiError(res, 'អ៊ីមែល ឬពាក្យសម្ងាត់មិនត្រឹមត្រូវ (Invalid email or password)'),
   };
-}
-
-export async function quickLogin(role = 'customer') {
-  const account = role === 'admin' ? SETUP_ACCOUNTS.admin : SETUP_ACCOUNTS.customer;
-  return loginWithEmail(account.email, account.password);
 }
 
 export async function registerWithEmail(email, password, displayName = '') {
@@ -207,28 +157,6 @@ export async function loginWithGoogle() {
       return { success: true, user: res.data.user, token: res.data.token };
     }
 
-    if (res.networkError) {
-      const profileRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${tokenResp.access_token}` },
-      });
-      if (profileRes.ok) {
-        const profile = await profileRes.json();
-        const email = String(profile.email || '').trim().toLowerCase();
-        if (email) {
-          const isAdmin = ADMIN_EMAIL_SET.has(email);
-          return createLocalSession({
-            id: `google-${profile.sub || Date.now()}`,
-            name: profile.name || email.split('@')[0],
-            displayName: profile.name || email.split('@')[0],
-            email,
-            photoURL: profile.picture || '',
-            role: isAdmin ? 'admin' : 'customer',
-            isAdmin,
-          });
-        }
-      }
-    }
-
     return {
       success: false,
       message: formatApiError(res, 'មិនអាចចូលគណនីតាម Google បានទេ'),
@@ -244,9 +172,6 @@ export async function loginWithGoogle() {
 export async function fetchCurrentUser() {
   const token = getAuthToken();
   if (!token) return null;
-  if (token.startsWith('local-')) {
-    return readStoredUser();
-  }
   const res = await httpClient.get(ENDPOINTS.AUTH_ME);
   if (res.success && res.data?.user) {
     persistUser(res.data.user);

@@ -13,13 +13,11 @@ import {
   EyeOff,
   ShoppingBag,
   ShieldCheck,
-  Sparkles,
 } from 'lucide-react';
 import {
   loginWithEmail,
   registerWithEmail,
   loginWithGoogle,
-  quickLogin,
 } from '../services/authService';
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
@@ -107,24 +105,6 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
       }
     } catch (err) {
       setError(err?.message || t('មិនអាចភ្ជាប់ Google Sign-In បានទេ', 'Google sign-in failed'));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (role) => {
-    setError('');
-    setLoading(true);
-    try {
-      const res = await quickLogin(role);
-      if (res.success && res.user) {
-        onAuthSuccess(res.user, 'logged_in');
-        onClose();
-      } else {
-        setError(res.message || t('មិនអាចចូលគណនីគំរូបានទេ', 'Quick login failed'));
-      }
-    } catch (err) {
-      setError(err?.message || t('មិនអាចចូលគណនីគំរូបានទេ', 'Quick login failed'));
     } finally {
       setLoading(false);
     }
@@ -223,131 +203,6 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
               ? t('ចុះឈ្មោះគណនីផ្ទាល់ខ្លួន ឬប្រើ Google (Gmail)', 'Create your account or continue with Google')
               : t('ចូលគណនី StepUp ដើម្បីទិញទំនិញ និងតាមដានការកុម្ម៉ង់', 'Sign in to shop and track your orders')}
           </p>
-        </div>
-
-        {/* Quick Setup / Test Accounts Box (matches user design) */}
-        <div
-          style={{
-            border: '1px solid rgba(255, 138, 61, 0.45)',
-            background: 'rgba(255, 110, 48, 0.06)',
-            borderRadius: '14px',
-            padding: '12px',
-            marginBottom: '16px',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginBottom: '10px',
-              fontSize: '0.78rem',
-            }}
-          >
-            <span
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '5px',
-                color: '#ff944d',
-                fontWeight: 700,
-              }}
-            >
-              <Sparkles size={14} />
-              {t('ចូលគណនីគំរូភ្លាមៗ', 'Quick Demo Sign In')}
-            </span>
-            <span style={{ color: 'var(--text-muted, #9ca3af)', fontSize: '0.74rem' }}>
-              {t('សម្រាប់តេស្ត', 'For Testing')}
-            </span>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '8px',
-            }}
-          >
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickLogin('customer')}
-              style={{
-                textAlign: 'left',
-                padding: '10px 11px',
-                borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.12)',
-                background: 'rgba(255,255,255,0.04)',
-                color: 'inherit',
-                cursor: loading ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  marginBottom: '2px',
-                }}
-              >
-                <User size={14} style={{ color: '#ff944d', flexShrink: 0 }} />
-                <span>Demo Customer</span>
-              </div>
-              <div
-                style={{
-                  fontSize: '0.71rem',
-                  color: 'var(--text-secondary, #9ca3af)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                customer@stepupshoes.com
-              </div>
-            </button>
-
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleQuickLogin('admin')}
-              style={{
-                textAlign: 'left',
-                padding: '10px 11px',
-                borderRadius: '10px',
-                border: '1px solid rgba(255,255,255,0.12)',
-                background: 'rgba(255,255,255,0.04)',
-                color: 'inherit',
-                cursor: loading ? 'not-allowed' : 'pointer',
-              }}
-            >
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.84rem',
-                  fontWeight: 700,
-                  marginBottom: '2px',
-                }}
-              >
-                <ShieldCheck size={14} style={{ color: '#fbbf24', flexShrink: 0 }} />
-                <span>Admin StepUp</span>
-              </div>
-              <div
-                style={{
-                  fontSize: '0.71rem',
-                  color: 'var(--text-secondary, #9ca3af)',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                admin@stepupshoes.com
-              </div>
-            </button>
-          </div>
         </div>
 
         {/* Mode Switch Tabs */}

@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 
 export default function OrderTrackingView() {
-  const { lang, t } = useStore();
+  const { lastPlacedOrder, lang, t } = useStore();
   const [query, setQuery] = useState('');
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -80,16 +80,18 @@ export default function OrderTrackingView() {
       if (res.success) {
         setOrder(res.data);
         setLastSyncedAt(new Date());
+        openLiveStream(cleaned);
       } else {
+        closeStream();
         setError(res.message || 'រកមិនឃើញការបញ្ជាទិញនេះទេ');
         setOrder(null);
       }
     } catch (err) {
+      closeStream();
       setError('មិនមានទិន្នន័យការបញ្ជាទិញនេះទេ។ សូមពិនិត្យលេខកូដឡើងវិញ។');
       setOrder(null);
     } finally {
       setLoading(false);
-      openLiveStream(cleaned);
     }
   };
 
@@ -141,7 +143,7 @@ export default function OrderTrackingView() {
             <div style={{ flex: 1, minWidth: '220px', position: 'relative' }}>
               <input
                 type="text"
-                placeholder={t('ឧ. ORD-20261107-7460 ឬ លេខទូរស័ព្ទ 012889900', 'e.g. ORD-20261107-7460 or phone number...')}
+                placeholder={t('ឧ. STEP-2026-9434 ឬ លេខទូរស័ព្ទ 09876543', 'e.g. STEP-2026-9434 or phone number...')}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 className="form-input"
@@ -156,16 +158,18 @@ export default function OrderTrackingView() {
             </button>
           </div>
 
-          {/* Quick Demo Buttons */}
+          {/* Quick Sample / Recent Order Buttons */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '16px', fontSize: '0.82rem', color: 'var(--text-muted)', flexWrap: 'wrap' }}>
             <span>{t('សាកល្បងលេខកូដគំរូ:', 'Sample Tracking ID:')}</span>
-            <button
-              type="button"
-              onClick={() => handleQuickTrack('ORD-20261107-7460')}
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-light)', color: 'var(--accent-primary)', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
-            >
-              #ORD-20261107-7460 (jinwoo)
-            </button>
+            {lastPlacedOrder?.id && (
+              <button
+                type="button"
+                onClick={() => handleQuickTrack(lastPlacedOrder.orderNumber || lastPlacedOrder.id)}
+                style={{ background: 'rgba(255,94,54,0.14)', border: '1px solid rgba(255,94,54,0.4)', color: 'var(--accent-primary)', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 700 }}
+              >
+                #{lastPlacedOrder.orderNumber || lastPlacedOrder.id} ({t('ការកុម្ម៉ង់ថ្មីរបស់អ្នក', 'Your Latest Order')})
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleQuickTrack('STEP-2026-8901')}
@@ -175,10 +179,10 @@ export default function OrderTrackingView() {
             </button>
             <button
               type="button"
-              onClick={() => handleQuickTrack('012889900')}
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-light)', color: '#10b981', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              onClick={() => handleQuickTrack('STEP-2026-8902')}
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-light)', color: '#10b981', padding: '4px 10px', borderRadius: '6px', cursor: 'pointer', fontWeight: 600 }}
             >
-              <Phone size={12} /> 012 889 900
+              #STEP-2026-8902 (Confirmed)
             </button>
           </div>
         </form>
