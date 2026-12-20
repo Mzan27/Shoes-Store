@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: stepup-shoes-backend
+    runtime: node
+    rootDir: backend
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: FIREBASE_PROJECT_ID
+        value: stepup-shoes-store-2bd6b
+      - key: ADMIN_EMAILS
+        value: admin@stepupshoes.com,chhoyyeanseou5@gmail.com,adminstepupshoes@gmail.com
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: FIREBASE_CLIENT_EMAIL
+        sync: false
+      - key: FIREBASE_PRIVATE_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
